@@ -23977,10 +23977,10 @@ __metadata:
   linkType: hard
 
 "motion@npm:^12.23.0":
-  version: 12.23.0
-  resolution: "motion@npm:12.23.0"
+  version: 12.23.5
+  resolution: "motion@npm:12.23.5"
   dependencies:
-    framer-motion: "npm:^12.23.0"
+    framer-motion: "npm:^12.23.5"
     tslib: "npm:^2.4.0"
   peerDependencies:
     "@emotion/is-prop-valid": "*"
@@ -23993,7 +23993,7 @@ __metadata:
       optional: true
     react-dom:
       optional: true
-  checksum: 10c0/57f0c050d70c2a4aea6e800d05f6f03ca0106fb785807e073484a50e701cde34f17210643820fb6375f9be74939c62775009a795eb872ca105c0ba7ec915f8e0
+  checksum: 10c0/456729cab4d5c8e97fa8c41771b2ca9e63784d7235e48c04dc2c549e9f37b39890d807c597f36f61dbb81c0b2be8f587f927c64fa406f451462c60c9be8a0ae9
   languageName: node
   linkType: hard
 
