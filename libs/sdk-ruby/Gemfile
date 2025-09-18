@@ -12,3 +12,5 @@ gem 'rubocop', '~> 1.21'
 gem 'rubocop-rake', '~> 0.7'
 gem 'rubocop-rspec', '~> 3.7'
 gem 'solargraph', '~> 0.57'
+
+gem 'daytona_api_client', path: '../api-client-ruby'
