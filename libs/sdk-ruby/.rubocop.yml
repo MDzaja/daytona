@@ -5,3 +5,9 @@ plugins:
 AllCops:
   NewCops: enable
   TargetRubyVersion: 3.2
+
+Style/Documentation:
+  Enabled: false
+
+RSpec/ExampleLength:
+  Max: 10
