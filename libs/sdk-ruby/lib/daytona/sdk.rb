@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'dotenv'
+Dotenv.load('.env.local', '.env')
 require 'daytona_api_client'
 
 require_relative 'sdk/version'
