@@ -6,6 +6,7 @@ require 'daytona_api_client'
 
 require_relative 'sdk/version'
 require_relative 'config'
+require_relative 'daytona'
 
 module Daytona
   module Sdk
