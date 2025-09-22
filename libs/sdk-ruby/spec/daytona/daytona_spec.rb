@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 RSpec.describe Daytona::Daytona do
+  include TestHelpers
+
   subject(:daytona) { described_class.new(config) }
 
   let(:config) { Daytona::Config.new(api_key: 'dtn_0xff') }
@@ -90,11 +92,5 @@ RSpec.describe Daytona::Daytona do
         expect(stub).to have_been_requested
       end
     end
-  end
-
-  # @return [String]
-  def sandbox_response
-    JSON.dump(id: '0xff', organizationId: '1', user: 'daytona', env: {}, labels: {}, public: false,
-              networkBlockAll: false, target: 'dev', cpu: 1.0, gpu: 1.0, memory: 1.0, disk: 1.0)
   end
 end
