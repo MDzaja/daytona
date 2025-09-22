@@ -47,11 +47,9 @@ module Daytona
       labels = params.fetch(:labels, {})
       labels[LABEL_CODE_TOOLBOX_LANGUAGE] = params[:language] if params[:language]
 
-      if params[:auto_stop_interval] && params[:auto_stop_interval] < 0
-        raise Sdk::Error, 'auto_stop_interval must be a non-negative integer'
-      end
+      raise Sdk::Error, 'auto_stop_interval must be a non-negative integer' if params[:auto_stop_interval]&.negative?
 
-      if params[:auto_archive_interval] && params[:auto_archive_interval] < 0
+      if params[:auto_archive_interval]&.negative?
         raise Sdk::Error, 'auto_archive_interval must be a non-negative integer'
       end
 
