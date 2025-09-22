@@ -121,4 +121,14 @@ RSpec.describe Daytona::Daytona do
       )
     end
   end
+
+  describe '#get' do
+    it 'fetches sandbox by id' do
+      stub = stub_request(:get, 'https://app.daytona.io/api/sandbox/0xff')
+             .to_return(body: sandbox_response, status: 200, headers: {})
+
+      daytona.get('0xff')
+      expect(stub).to have_been_requested
+    end
+  end
 end

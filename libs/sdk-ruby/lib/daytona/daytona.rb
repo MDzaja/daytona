@@ -90,9 +90,17 @@ module Daytona
       )
     end
 
+    # Deletes a Sandbox.
+    #
     # @param sandbox [Daytona::Sandbox]
     # @return [void]
     def delete(sandbox) = sandbox.delete
+
+    # Gets a Sandbox by its ID.
+    #
+    # @param id [String]
+    # @return [Daytona::Sandbox]
+    def get(id) = Sandbox.new(sandbox_dto: sandbox_api.get_sandbox(id), config:, sandbox_api:)
 
     private
 
