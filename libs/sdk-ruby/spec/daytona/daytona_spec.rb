@@ -63,6 +63,7 @@ RSpec.describe Daytona::Daytona do
     it 'adds code toolbox language label' do
       stub = stub_request(:post, 'https://app.daytona.io/api/sandbox')
              .with(body: hash_including(labels: { 'code-toolbox-language' => 'python' }))
+             .to_return(body: sandbox_response, status: 200, headers: {})
 
       daytona.create(language: 'python')
       expect(stub).to have_been_requested
@@ -71,6 +72,7 @@ RSpec.describe Daytona::Daytona do
     it 'zero out auto_delete_interval when ephemeral is enabled' do
       stub = stub_request(:post, 'https://app.daytona.io/api/sandbox')
              .with(body: hash_including('autoDeleteInterval' => 0))
+             .to_return(body: sandbox_response, status: 200, headers: {})
 
       daytona.create(ephemeral: true, auto_delete_interval: 5)
       expect(stub).to have_been_requested
@@ -81,11 +83,18 @@ RSpec.describe Daytona::Daytona do
 
       it 'defaults to configured target' do
         stub = stub_request(:post, 'https://app.daytona.io/api/sandbox')
-          .with(body: hash_including('target' => 'staging'))
+               .with(body: hash_including('target' => 'staging'))
+               .to_return(body: sandbox_response, status: 200, headers: {})
 
         daytona.create
         expect(stub).to have_been_requested
       end
     end
+  end
+
+  # @return [String]
+  def sandbox_response
+    JSON.dump(id: '0xff', organizationId: '1', user: 'daytona', env: {}, labels: {}, public: false,
+              networkBlockAll: false, target: 'dev', cpu: 1.0, gpu: 1.0, memory: 1.0, disk: 1.0)
   end
 end

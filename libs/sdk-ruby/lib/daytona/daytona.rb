@@ -63,7 +63,7 @@ module Daytona
         params[:auto_delete_interval] = 0
       end
 
-      response_dto = sandbox_api.create_sandbox(
+      sandbox_dto = sandbox_api.create_sandbox(
         DaytonaApiClient::CreateSandbox.new(
           snapshot: params[:snapshot],
           user: params[:user],
@@ -86,7 +86,7 @@ module Daytona
       )
 
       Sandbox.new(
-        response_dto:,
+        sandbox_dto:,
         config:,
         sandbox_api:
       )
