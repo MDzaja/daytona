@@ -10,11 +10,86 @@ module Daytona
     # @return [DaytonaApiClient]
     attr_reader :api_client
 
+    # @return [DaytonaApiClient::SandboxApi]
+    attr_reader :sandbox_api
+
     # @param config [Daytona::Config] Configuration options. Defaults to Daytona::Config.new
     def initialize(config = Config.new)
       @config = config
       ensure_access_token_defined
       @api_client = build_api_client
+      @sandbox_api = DaytonaApiClient::SandboxApi.new(api_client)
+    end
+
+    # Creates a sandbox with the specified parameters
+    #
+    # @param params [Hash<Symbol, Object>] Sandbox creation parameters
+    # @option params [String] :snapshot The ID or name of the snapshot used for the sandbox
+    # @option params [String] :user The user associated with the project
+    # @option params [Hash<String, String>] :env Environment variables for the sandbox
+    # @option params [Hash<String, String>] :labels Labels for the sandbox
+    # @option params [Boolean] :public Whether the sandbox http preview is publicly accessible
+    # @option params [String] :target The target (region) where the sandbox will be created
+    # @option params [Integer] :cpu CPU cores allocated to the sandbox
+    # @option params [Integer] :gpu GPU units allocated to the sandbox
+    # @option params [Integer] :memory Memory allocated to the sandbox in GB
+    # @option params [Integer] :disk Disk space allocated to the sandbox in GB
+    # @option params [Integer] :auto_stop_interval Auto-stop interval in minutes (0 means disabled)
+    # @option params [Integer] :auto_archive_interval Auto-archive interval in minutes (0 means the maximum interval will be used)
+    # @option params [Integer] :auto_delete_interval Auto-delete interval in minutes (negative value means disabled, 0 means delete immediately upon stopping)
+    # @option params [Array<DaytonaApiClient::SandboxVolume>] :volumes Array of volumes to attach to the sandbox
+    # @option params [Boolean] :network_block_all Whether to block all network access for the sandbox
+    # @option params [String] :network_allow_list Comma-separated list of allowed CIDR network addresses for the sandbox
+    # @option params [DaytonaApiClient::CreateBuildInfo] :build_info Build information for the sandbox
+    # @return [Daytona::Sandbox] The created sandbox
+    # @raise [Daytona::Sdk::Error] If auto_stop_interval or auto_archive_interval is negative
+    def create(params = {}) # rubocop:disable Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/MethodLength, Metrics/PerceivedComplexity
+      labels = params.fetch(:labels, {})
+      labels[LABEL_CODE_TOOLBOX_LANGUAGE] = params[:language] if params[:language]
+
+      if params[:auto_stop_interval] && params[:auto_stop_interval] < 0
+        raise Sdk::Error, 'auto_stop_interval must be a non-negative integer'
+      end
+
+      if params[:auto_archive_interval] && params[:auto_archive_interval] < 0
+        raise Sdk::Error, 'auto_archive_interval must be a non-negative integer'
+      end
+
+      if params[:ephemeral] && params[:auto_delete_interval] && !params[:auto_delete_interval].zero?
+        api_client.config.logger.warn(
+          'ephemeral and autoDeleteInterval cannot be used together. If ephemeral is true, autoDeleteInterval will be \
+          ignored and set to 0.'
+        )
+        params[:auto_delete_interval] = 0
+      end
+
+      response_dto = sandbox_api.create_sandbox(
+        DaytonaApiClient::CreateSandbox.new(
+          snapshot: params[:snapshot],
+          user: params[:user],
+          env: params.fetch(:env, {}),
+          labels: labels,
+          public: params[:public],
+          network_block_all: params[:network_block_all],
+          network_allow_list: params[:network_allow_list],
+          target: params.fetch(:target, config.target),
+          cpu: params[:cpu],
+          gpu: params[:gpu],
+          memory: params[:memory],
+          disk: params[:disk],
+          auto_stop_interval: params[:auto_stop_interval],
+          auto_archive_interval: params[:auto_archive_interval],
+          auto_delete_interval: params[:auto_delete_interval],
+          volumes: params[:volumes],
+          build_info: params[:build_info]
+        )
+      )
+
+      Sandbox.new(
+        response_dto:,
+        config:,
+        sandbox_api:
+      )
     end
 
     private
@@ -50,6 +125,8 @@ module Daytona
       end
     end
 
+    def code_toolboox(language); end
+
     SOURCE_RUBY = 'ruby-sdk'
     private_constant :SOURCE_RUBY
 
@@ -61,5 +138,8 @@ module Daytona
 
     HEADER_ORGANIZATION_ID = 'X-Daytona-Organization-ID'
     private_constant :HEADER_ORGANIZATION_ID
+
+    LABEL_CODE_TOOLBOX_LANGUAGE = 'code-toolbox-language'
+    private_constant :LABEL_CODE_TOOLBOX_LANGUAGE
   end
 end

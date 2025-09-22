@@ -46,4 +46,46 @@ RSpec.describe Daytona::Daytona do
       expect { daytona }.to raise_error(Daytona::Sdk::Error, 'Organization ID is required when using JWT token')
     end
   end
+
+  describe '#create' do
+    it 'fails if auto_stop_interval is less than zero' do
+      expect do
+        daytona.create(auto_stop_interval: -1)
+      end.to raise_error(Daytona::Sdk::Error, 'auto_stop_interval must be a non-negative integer')
+    end
+
+    it 'fails if auto_archive_interval is less than zero' do
+      expect do
+        daytona.create(auto_archive_interval: -1)
+      end.to raise_error(Daytona::Sdk::Error, 'auto_archive_interval must be a non-negative integer')
+    end
+
+    it 'adds code toolbox language label' do
+      stub = stub_request(:post, 'https://app.daytona.io/api/sandbox')
+             .with(body: hash_including(labels: { 'code-toolbox-language' => 'python' }))
+
+      daytona.create(language: 'python')
+      expect(stub).to have_been_requested
+    end
+
+    it 'zero out auto_delete_interval when ephemeral is enabled' do
+      stub = stub_request(:post, 'https://app.daytona.io/api/sandbox')
+             .with(body: hash_including('autoDeleteInterval' => 0))
+
+      daytona.create(ephemeral: true, auto_delete_interval: 5)
+      expect(stub).to have_been_requested
+    end
+
+    context "when target param isn't provieded" do
+      let(:config) { Daytona::Config.new(api_key: 'dtn_0xff', target: 'staging') }
+
+      it 'defaults to configured target' do
+        stub = stub_request(:post, 'https://app.daytona.io/api/sandbox')
+          .with(body: hash_including('target' => 'staging'))
+
+        daytona.create
+        expect(stub).to have_been_requested
+      end
+    end
+  end
 end
