@@ -102,6 +102,17 @@ module Daytona
       @sandbox_api = sandbox_api
     end
 
+    # @return [void]
+    def delete
+      sandbox_api.delete_sandbox(id, true)
+      refresh
+    end
+
+    private
+
+    # @return [void]
+    def refresh = process_response(sandbox_api.get_sandbox(id))
+
     # @params sandbox_dto [DaytonaApiClient::Sandbox]
     # @return [void]
     def process_response(sandbox_dto) # rubocop:disable Metrics/MethodLength, Metrics/AbcSize

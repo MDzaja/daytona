@@ -92,6 +92,10 @@ module Daytona
       )
     end
 
+    # @param sandbox [Daytona::Sandbox]
+    # @return [void]
+    def delete(sandbox) = sandbox.delete
+
     private
 
     # @return [void]
