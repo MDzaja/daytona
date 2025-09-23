@@ -131,6 +131,13 @@ module Daytona
     # @return [void]
     def start(sandbox, timeout = Sandbox::DEFAULT_TIMEOUT) = sandbox.start(timeout)
 
+    # Stops a Sandbox and waits for it to be stopped.
+    #
+    # @param sandbox [Daytona::Sandbox]
+    # @param timeout [Numeric] Maximum wait time in seconds (defaults to 60 s).
+    # @return [void]
+    def stop(sandbox, timeout = Sandbox::DEFAULT_TIMEOUT) = sandbox.stop(timeout)
+
     private
 
     # @return [void]

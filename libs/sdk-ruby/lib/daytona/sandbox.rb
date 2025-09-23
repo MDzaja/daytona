@@ -3,7 +3,7 @@
 require 'timeout'
 
 module Daytona
-  class Sandbox
+  class Sandbox # rubocop:disable Metrics/ClassLength
     DEFAULT_TIMEOUT = 60
 
     # @return [String] The ID of the sandbox
@@ -117,9 +117,31 @@ module Daytona
     # @param timeout [Numeric] Maximum wait time in seconds (defaults to 60 s).
     # @return [void]
     def start(timeout = DEFAULT_TIMEOUT)
-      start_at = Time.now
-      process_response(sandbox_api.start_sandbox(id))
-      monitor_wait_for_start([NO_TIMEOUT, timeout - (Time.now - start_at)].max)
+      with_timeout(
+        timeout:,
+        message: "Sandbox #{id} failed to become ready within the #{timeout} seconds timeout period",
+        setup: proc { process_response(sandbox_api.start_sandbox(id)) }
+      ) { wait_for_states(operation: OPERATION_START, target_states: [DaytonaApiClient::SandboxState::STARTED]) }
+    end
+
+    # Stops the Sandbox and waits for it to be stopped.
+    #
+    # @param timeout [Numeric] Maximum wait time in seconds (defaults to 60 s).
+    # @return [void]
+    def stop(timeout = DEFAULT_TIMEOUT) # rubocop:disable Metrics/MethodLength
+      with_timeout(
+        timeout:,
+        message: "Sandbox #{id} failed to become stopped within the #{timeout} seconds timeout period",
+        setup: proc {
+          sandbox_api.stop_sandbox(id)
+          refresh
+        }
+      ) do
+        wait_for_states(
+          operation: OPERATION_STOP,
+          target_states: [DaytonaApiClient::SandboxState::STOPPED, DaytonaApiClient::SandboxState::DESTROYED]
+        )
+      end
     end
 
     private
@@ -158,40 +180,56 @@ module Daytona
       self.daemon_version = sandbox_dto.daemon_version
     end
 
-    # Monitors #wait_for_start not to exceed max execution time.
+    # Monitors block not to exceed max execution time.
     #
-    # @param timeout [Numeric] Maximum wait time in seconds (defaults to 60 s).
+    # @param setup [#call, Nil] Optional setup block
+    # @param timeout [Numeric] Maximum wait time in seconds (defaults to 60 s)
+    # @param message [String] Error message
     # @return [void]
     # @raise [Daytona::Sdk::Error]
-    def monitor_wait_for_start(timeout = DEFAULT_TIMEOUT)
+    def with_timeout(message:, setup:, timeout: DEFAULT_TIMEOUT, &)
+      start_at = Time.now
+      setup&.call
+
       Timeout.timeout(
-        timeout,
+        setup ? [NO_TIMEOUT, timeout - (Time.now - start_at)].max : timeout,
         Sdk::Error,
-        "Sandbox #{id} failed to become ready within the #{timeout} seconds timeout period"
-      ) do
-        wait_for_start
-      end
+        message,
+        &
+      )
     end
 
-    # Waits for the Sandbox to reach the 'started' state. Polls the Sandbox status until it
-    # reaches the 'started' state or encounters an error.
+    # Waits for the Sandbox to reach the one of the target states. Polls the Sandbox status until it
+    # reaches the one of the target states or encounters an error. It will wait up to 60 seconds
+    # for the Sandbox to reach one of the target states.
     #
+    # @param operation [#to_s] Operation name for error message
+    # @param target_states [Array<DaytonaApiClient::SandboxState>] List of the target states
     # @return [void]
     # @raise [Daytona::Sdk::Error]
-    def wait_for_start
+    def wait_for_states(operation:, target_states:)
       loop do
         case state
-        when DaytonaApiClient::SandboxState::STARTED then return
+        when *target_states then return
         when DaytonaApiClient::SandboxState::ERROR, DaytonaApiClient::SandboxState::BUILD_FAILED
-          raise Sdk::Error, "Sandbox #{id} failed to start with state: #{state}, error reason: #{error_reason}"
+          raise Sdk::Error, "Sandbox #{id} failed to #{operation} with state: #{state}, error reason: #{error_reason}"
         end
 
-        sleep(0.1)
+        sleep(IDLE_DURATION)
         refresh
       end
     end
 
+    IDLE_DURATION = 0.1
+    private_constant :IDLE_DURATION
+
     NO_TIMEOUT = 0
     private_constant :NO_TIMEOUT
+
+    OPERATION_START = :start
+    private_constant :OPERATION_START
+
+    OPERATION_STOP = :stop
+    private_constant :OPERATION_STOP
   end
 end

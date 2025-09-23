@@ -96,7 +96,74 @@ RSpec.describe Daytona::Sandbox do
       )
 
       sandbox.start
+      expect(sandbox).to have_attributes(state: DaytonaApiClient::SandboxState::STARTED)
       expect(start_stub).to have_been_requested
+      expect(first_refresh_stub).to have_been_requested
+      expect(second_refresh_stub).to have_been_requested
+    end
+  end
+
+  describe '#stop' do
+    it 'performs stop request and a data refresh', :aggregate_failures do
+      stop_stub = stub_request(:post, 'https://app.daytona.io/api/sandbox/0xff/stop')
+      refresh_stub = stub_request(:get, 'https://app.daytona.io/api/sandbox/0xff').to_return(
+        body: sandbox_response(state: DaytonaApiClient::SandboxState::STOPPED),
+        status: 200,
+        headers: {}
+      )
+
+      sandbox.stop
+      expect(sandbox).to have_attributes(state: DaytonaApiClient::SandboxState::STOPPED)
+      expect(stop_stub).to have_been_requested
+      expect(refresh_stub).to have_been_requested
+    end
+
+    it 'fails when sandbox encounters an error state', :aggregate_failures do # rubocop:disable RSpec/ExampleLength
+      stop_stub = stub_request(:post, 'https://app.daytona.io/api/sandbox/0xff/stop')
+      refresh_stub = stub_request(:get, 'https://app.daytona.io/api/sandbox/0xff').to_return(
+        body: sandbox_response(state: DaytonaApiClient::SandboxState::ERROR),
+        status: 200,
+        headers: {}
+      )
+
+      expect do
+        sandbox.stop
+      end.to raise_error(Daytona::Sdk::Error, 'Sandbox 0xff failed to stop with state: error, error reason: ')
+      expect(stop_stub).to have_been_requested
+      expect(refresh_stub).to have_been_requested
+    end
+
+    it 'fails when sandbox encounters a build failed state', :aggregate_failures do # rubocop:disable RSpec/ExampleLength
+      stop_stub = stub_request(:post, 'https://app.daytona.io/api/sandbox/0xff/stop')
+      refresh_stub = stub_request(:get, 'https://app.daytona.io/api/sandbox/0xff').to_return(
+        body: sandbox_response(state: DaytonaApiClient::SandboxState::BUILD_FAILED),
+        status: 200,
+        headers: {}
+      )
+
+      expect do
+        sandbox.stop
+      end.to raise_error(Daytona::Sdk::Error, 'Sandbox 0xff failed to stop with state: build_failed, error reason: ')
+      expect(stop_stub).to have_been_requested
+      expect(refresh_stub).to have_been_requested
+    end
+
+    it 'waits for sandbox to be stopped', :aggregate_failures do # rubocop:disable RSpec/ExampleLength
+      stop_stub = stub_request(:post, 'https://app.daytona.io/api/sandbox/0xff/stop')
+      first_refresh_stub = stub_request(:get, 'https://app.daytona.io/api/sandbox/0xff').to_return(
+        body: sandbox_response(state: DaytonaApiClient::SandboxState::STOPPING),
+        status: 200,
+        headers: {}
+      )
+      second_refresh_stub = stub_request(:get, 'https://app.daytona.io/api/sandbox/0xff').to_return(
+        body: sandbox_response(state: DaytonaApiClient::SandboxState::STOPPED),
+        status: 200,
+        headers: {}
+      )
+
+      sandbox.stop
+      expect(sandbox).to have_attributes(state: DaytonaApiClient::SandboxState::STOPPED)
+      expect(stop_stub).to have_been_requested
       expect(first_refresh_stub).to have_been_requested
       expect(second_refresh_stub).to have_been_requested
     end

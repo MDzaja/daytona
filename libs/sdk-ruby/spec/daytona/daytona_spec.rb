@@ -175,4 +175,42 @@ RSpec.describe Daytona::Daytona do
       expect(stub).to have_been_requested
     end
   end
+
+  describe '#start' do
+    let(:sandbox) { Daytona::Sandbox.new(sandbox_dto:, config: daytona.config, sandbox_api: daytona.sandbox_api) }
+
+    let(:sandbox_dto) { DaytonaApiClient::Sandbox.build_from_hash(sandbox_response_data) }
+
+    it 'performs start request and a data refresh', :aggregate_failures do
+      stub = stub_request(:post, 'https://app.daytona.io/api/sandbox/0xff/start').to_return(
+        body: sandbox_response(state: DaytonaApiClient::SandboxState::STARTED),
+        status: 200,
+        headers: {}
+      )
+
+      daytona.start(sandbox)
+      expect(sandbox).to have_attributes(state: DaytonaApiClient::SandboxState::STARTED)
+      expect(stub).to have_been_requested
+    end
+  end
+
+  describe '#stop' do
+    let(:sandbox) { Daytona::Sandbox.new(sandbox_dto:, config: daytona.config, sandbox_api: daytona.sandbox_api) }
+
+    let(:sandbox_dto) { DaytonaApiClient::Sandbox.build_from_hash(sandbox_response_data) }
+
+    it 'performs stop request and a data refresh', :aggregate_failures do
+      stop_stub = stub_request(:post, 'https://app.daytona.io/api/sandbox/0xff/stop')
+      refresh_stub = stub_request(:get, 'https://app.daytona.io/api/sandbox/0xff').to_return(
+        body: sandbox_response(state: DaytonaApiClient::SandboxState::STOPPED),
+        status: 200,
+        headers: {}
+      )
+
+      daytona.stop(sandbox)
+      expect(sandbox).to have_attributes(state: DaytonaApiClient::SandboxState::STOPPED)
+      expect(stop_stub).to have_been_requested
+      expect(refresh_stub).to have_been_requested
+    end
+  end
 end
