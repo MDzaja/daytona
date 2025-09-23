@@ -169,6 +169,20 @@ module Daytona
       refresh
     end
 
+    # Sets the auto-stop interval for the Sandbox.
+    # The Sandbox will automatically stop after being idle (no new events) for the specified interval.
+    # Events include any state changes or interactions with the Sandbox through the SDK.
+    # Interactions using Sandbox Previews are not included.
+    #
+    # @param interval [Integer]
+    # @return [Integer]
+    def auto_stop_interval=(interval)
+      raise Sdk::Error, 'Auto-stop interval must be a non-negative integer' if interval.negative?
+
+      sandbox_api.set_autostop_interval(id, interval)
+      @auto_stop_interval = interval
+    end
+
     private
 
     # @params sandbox_dto [DaytonaApiClient::Sandbox]

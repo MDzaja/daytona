@@ -217,4 +217,21 @@ RSpec.describe Daytona::Sandbox do
       expect(refresh_stub).to have_been_requested
     end
   end
+
+  describe 'auto_stop_interval=' do
+    it 'sets auto stop interval', :aggregate_failures do
+      stub = stub_request(:post, 'https://app.daytona.io/api/sandbox/0xff/autostop/10')
+
+      sandbox.auto_stop_interval = 10
+
+      expect(sandbox).to have_attributes(auto_stop_interval: 10)
+      expect(stub).to have_been_requested
+    end
+
+    it 'fails when interval is negative', :aggregate_failures do
+      expect do
+        sandbox.auto_stop_interval = -1
+      end.to raise_error(Daytona::Sdk::Error, 'Auto-stop interval must be a non-negative integer')
+    end
+  end
 end
