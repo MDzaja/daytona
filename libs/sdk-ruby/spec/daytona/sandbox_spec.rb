@@ -200,4 +200,21 @@ RSpec.describe Daytona::Sandbox do
       expect(stub).to have_been_requested
     end
   end
+
+  describe '#archive' do
+    it 'performs archive request and data refresh', :aggregate_failures do
+      archive_stub = stub_request(:post, 'https://app.daytona.io/api/sandbox/0xff/archive')
+      refresh_stub = stub_request(:get, 'https://app.daytona.io/api/sandbox/0xff').to_return(
+        body: sandbox_response(state: DaytonaApiClient::SandboxState::ARCHIVING),
+        headers: {},
+        status: 200
+      )
+
+      sandbox.archive
+
+      expect(sandbox).to have_attributes(state: DaytonaApiClient::SandboxState::ARCHIVING)
+      expect(archive_stub).to have_been_requested
+      expect(refresh_stub).to have_been_requested
+    end
+  end
 end

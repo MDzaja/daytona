@@ -157,6 +157,18 @@ module Daytona
       self.labels = sandbox_api.replace_labels(id, DaytonaApiClient::SandboxLabels.build_from_hash(labels:)).labels
     end
 
+    # Archives the sandbox, making it inactive and preserving its state. When sandboxes are
+    # archived, the entire filesystem state is moved to cost-effective object storage, making it
+    # possible to keep sandboxes available for an extended period. The tradeoff between archived
+    # and stopped states is that starting an archived sandbox takes more time, depending on its size.
+    # Sandbox must be stopped before archiving.
+    #
+    # @return [void]
+    def archive
+      sandbox_api.archive_sandbox(id)
+      refresh
+    end
+
     private
 
     # @params sandbox_dto [DaytonaApiClient::Sandbox]
