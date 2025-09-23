@@ -305,4 +305,14 @@ RSpec.describe Daytona::Sandbox do
       expect(stub).to have_been_requested
     end
   end
+
+  describe '#revoke_ssh_access' do
+    it 'revokes ssh access' do
+      stub = stub_request(:delete, 'https://app.daytona.io/api/sandbox/0xff/ssh-access?token=tkn_0xbb')
+
+      sandbox.revoke_ssh_access('tkn_0xbb')
+
+      expect(stub).to have_been_requested
+    end
+  end
 end

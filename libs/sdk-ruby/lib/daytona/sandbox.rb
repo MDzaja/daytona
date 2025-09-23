@@ -224,6 +224,12 @@ module Daytona
     # @return [DaytonaApiClient::SshAccessDto]
     def create_ssh_access(expires_in_minutes) = sandbox_api.create_ssh_access(id, { expires_in_minutes: })
 
+    # Revokes an SSH access token for the sandbox.
+    #
+    # @param token [String]
+    # @return [void]
+    def revoke_ssh_access(token) = sandbox_api.revoke_ssh_access(id, token:)
+
     private
 
     # @params sandbox_dto [DaytonaApiClient::Sandbox]
