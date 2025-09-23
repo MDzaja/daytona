@@ -176,11 +176,25 @@ module Daytona
     #
     # @param interval [Integer]
     # @return [Integer]
+    # @raise [Daytona:Sdk::Error]
     def auto_stop_interval=(interval)
       raise Sdk::Error, 'Auto-stop interval must be a non-negative integer' if interval.negative?
 
       sandbox_api.set_autostop_interval(id, interval)
       @auto_stop_interval = interval
+    end
+
+    # Sets the auto-archive interval for the Sandbox.
+    # The Sandbox will automatically archive after being continuously stopped for the specified interval.
+    #
+    # @param interval [Integer]
+    # @return [Integer]
+    # @raise [Daytona:Sdk::Error]
+    def auto_archive_interval=(interval)
+      raise Sdk::Error, 'Auto-archive interval must be a non-negative integer' if interval.negative?
+
+      sandbox_api.set_auto_archive_interval(id, interval)
+      @auto_archive_interval = interval
     end
 
     private
