@@ -283,4 +283,26 @@ RSpec.describe Daytona::Sandbox do
       expect(stub).to have_been_requested
     end
   end
+
+  describe '#create_ssh_access' do
+    it 'creates ssh access', :aggregate_failures do # rubocop:disable RSpec/ExampleLength
+      now = Time.now.round
+      expires_at = now + (10 * 60)
+      stub = stub_request(:post, 'https://app.daytona.io/api/sandbox/0xff/ssh-access?expiresInMinutes=10').to_return(
+        body: ssh_access_response(
+          id: '0x11', sandboxId: '0xff', token: 'tkn_0xbb', createdAt: now.to_s, updatedAt: now.to_s,
+          expiresAt: expires_at.to_s
+        ),
+        headers: {},
+        status: 200
+      )
+
+      ssh_access = sandbox.create_ssh_access(10)
+
+      expect(ssh_access).to have_attributes(
+        id: '0x11', sandbox_id: '0xff', token: 'tkn_0xbb', created_at: now, updated_at: now, expires_at:
+      )
+      expect(stub).to have_been_requested
+    end
+  end
 end

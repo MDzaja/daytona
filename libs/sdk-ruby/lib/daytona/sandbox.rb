@@ -218,6 +218,12 @@ module Daytona
     # @return [DaytonaApiClient::PortPreviewUrl]
     def preview_url(port) = sandbox_api.get_port_preview_url(id, port)
 
+    # Creates an SSH access token for the sandbox.
+    #
+    # @param expires_in_minutes [Integer] TThe number of minutes the SSH access token will be valid for
+    # @return [DaytonaApiClient::SshAccessDto]
+    def create_ssh_access(expires_in_minutes) = sandbox_api.create_ssh_access(id, { expires_in_minutes: })
+
     private
 
     # @params sandbox_dto [DaytonaApiClient::Sandbox]
