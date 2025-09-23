@@ -13,4 +13,14 @@ module TestHelpers
     { id: '0xff', organizationId: '1', user: 'daytona', env: {}, labels: {}, public: false,
       networkBlockAll: false, target: 'dev', cpu: 1.0, gpu: 1.0, memory: 1.0, disk: 1.0 }.merge(data)
   end
+
+  # @param data [Hash<Symbol, Object>]
+  # @return [String]
+  def port_preview_response(data = {}) = JSON.dump(port_preview_response_data(data))
+
+  # @param data [Hash<Symbol, Object>]
+  # @return [Hash<Symbol, Object>]
+  def port_preview_response_data(data = {})
+    { url: 'https://3000-sandbox-0xff.proxy.daytona.works', token: 'tkn_0xff' }.merge(data)
+  end
 end

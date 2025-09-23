@@ -210,6 +210,14 @@ module Daytona
       @auto_delete_interval = interval
     end
 
+    # Retrieves the preview link for the sandbox at the specified port. If the port is closed,
+    # it will be opened automatically. For private sandboxes, a token is included to grant access
+    # to the URL.
+    #
+    # @param port [Integer]
+    # @return [DaytonaApiClient::PortPreviewUrl]
+    def preview_url(port) = sandbox_api.get_port_preview_url(id, port)
+
     private
 
     # @params sandbox_dto [DaytonaApiClient::Sandbox]

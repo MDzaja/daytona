@@ -268,4 +268,19 @@ RSpec.describe Daytona::Sandbox do
       end.to raise_error(Daytona::Sdk::Error, 'Auto-delete interval must be a non-negative integer')
     end
   end
+
+  describe '#preview_url' do
+    it 'retreives preview URL', :aggregate_failures do
+      stub = stub_request(:get, 'https://app.daytona.io/api/sandbox/0xff/ports/3000/preview-url').to_return(
+        body: port_preview_response,
+        headers: {},
+        status: 200
+      )
+
+      preview_url = sandbox.preview_url(3000)
+
+      expect(preview_url).to have_attributes(url: 'https://3000-sandbox-0xff.proxy.daytona.works', token: 'tkn_0xff')
+      expect(stub).to have_been_requested
+    end
+  end
 end
