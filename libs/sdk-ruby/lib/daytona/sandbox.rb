@@ -106,11 +106,97 @@ module Daytona
       @sandbox_api = sandbox_api
     end
 
+    # Archives the sandbox, making it inactive and preserving its state. When sandboxes are
+    # archived, the entire filesystem state is moved to cost-effective object storage, making it
+    # possible to keep sandboxes available for an extended period. The tradeoff between archived
+    # and stopped states is that starting an archived sandbox takes more time, depending on its size.
+    # Sandbox must be stopped before archiving.
+    #
+    # @return [void]
+    def archive
+      sandbox_api.archive_sandbox(id)
+      refresh
+    end
+
+    # Sets the auto-archive interval for the Sandbox.
+    # The Sandbox will automatically archive after being continuously stopped for the specified interval.
+    #
+    # @param interval [Integer]
+    # @return [Integer]
+    # @raise [Daytona:Sdk::Error]
+    def auto_archive_interval=(interval)
+      raise Sdk::Error, 'Auto-archive interval must be a non-negative integer' if interval.negative?
+
+      sandbox_api.set_auto_archive_interval(id, interval)
+      @auto_archive_interval = interval
+    end
+
+    # Sets the auto-delete interval for the Sandbox.
+    # The Sandbox will automatically delete after being continuously stopped for the specified interval.
+    #
+    # @param interval [Integer]
+    # @return [Integer]
+    # @raise [Daytona:Sdk::Error]
+    def auto_delete_interval=(interval)
+      raise Sdk::Error, 'Auto-delete interval must be a non-negative integer' if interval.negative?
+
+      sandbox_api.set_auto_delete_interval(id, interval)
+      @auto_delete_interval = interval
+    end
+
+    # Sets the auto-stop interval for the Sandbox.
+    # The Sandbox will automatically stop after being idle (no new events) for the specified interval.
+    # Events include any state changes or interactions with the Sandbox through the SDK.
+    # Interactions using Sandbox Previews are not included.
+    #
+    # @param interval [Integer]
+    # @return [Integer]
+    # @raise [Daytona:Sdk::Error]
+    def auto_stop_interval=(interval)
+      raise Sdk::Error, 'Auto-stop interval must be a non-negative integer' if interval.negative?
+
+      sandbox_api.set_autostop_interval(id, interval)
+      @auto_stop_interval = interval
+    end
+
+    # Creates an SSH access token for the sandbox.
+    #
+    # @param expires_in_minutes [Integer] TThe number of minutes the SSH access token will be valid for
+    # @return [DaytonaApiClient::SshAccessDto]
+    def create_ssh_access(expires_in_minutes) = sandbox_api.create_ssh_access(id, { expires_in_minutes: })
+
     # @return [void]
     def delete
       sandbox_api.delete_sandbox(id, true)
       refresh
     end
+
+    # Sets labels for the Sandbox.
+    #
+    # @param labels [Hash<String, String>]
+    # @return [Hash<String, String>]
+    def labels=(labels)
+      @labels = sandbox_api.replace_labels(id, DaytonaApiClient::SandboxLabels.build_from_hash(labels:)).labels
+    end
+
+    # Retrieves the preview link for the sandbox at the specified port. If the port is closed,
+    # it will be opened automatically. For private sandboxes, a token is included to grant access
+    # to the URL.
+    #
+    # @param port [Integer]
+    # @return [DaytonaApiClient::PortPreviewUrl]
+    def preview_url(port) = sandbox_api.get_port_preview_url(id, port)
+
+    # Refresh the Sandbox data from the API.
+    #
+    # @return [void]
+    def refresh = process_response(sandbox_api.get_sandbox(id))
+
+    # Revokes an SSH access token for the sandbox.
+    #
+    # @param token [String]
+    # @return [void]
+    def revoke_ssh_access(token) = sandbox_api.revoke_ssh_access(id, token:)
 
     # Starts the Sandbox and waits for it to be ready.
     #
@@ -143,92 +229,6 @@ module Daytona
         )
       end
     end
-
-    # Refresh the Sandbox data from the API.
-    #
-    # @return [void]
-    def refresh = process_response(sandbox_api.get_sandbox(id))
-
-    # Sets labels for the Sandbox.
-    #
-    # @param labels [Hash<String, String>]
-    # @return [Hash<String, String>]
-    def labels=(labels)
-      @labels = sandbox_api.replace_labels(id, DaytonaApiClient::SandboxLabels.build_from_hash(labels:)).labels
-    end
-
-    # Archives the sandbox, making it inactive and preserving its state. When sandboxes are
-    # archived, the entire filesystem state is moved to cost-effective object storage, making it
-    # possible to keep sandboxes available for an extended period. The tradeoff between archived
-    # and stopped states is that starting an archived sandbox takes more time, depending on its size.
-    # Sandbox must be stopped before archiving.
-    #
-    # @return [void]
-    def archive
-      sandbox_api.archive_sandbox(id)
-      refresh
-    end
-
-    # Sets the auto-stop interval for the Sandbox.
-    # The Sandbox will automatically stop after being idle (no new events) for the specified interval.
-    # Events include any state changes or interactions with the Sandbox through the SDK.
-    # Interactions using Sandbox Previews are not included.
-    #
-    # @param interval [Integer]
-    # @return [Integer]
-    # @raise [Daytona:Sdk::Error]
-    def auto_stop_interval=(interval)
-      raise Sdk::Error, 'Auto-stop interval must be a non-negative integer' if interval.negative?
-
-      sandbox_api.set_autostop_interval(id, interval)
-      @auto_stop_interval = interval
-    end
-
-    # Sets the auto-archive interval for the Sandbox.
-    # The Sandbox will automatically archive after being continuously stopped for the specified interval.
-    #
-    # @param interval [Integer]
-    # @return [Integer]
-    # @raise [Daytona:Sdk::Error]
-    def auto_archive_interval=(interval)
-      raise Sdk::Error, 'Auto-archive interval must be a non-negative integer' if interval.negative?
-
-      sandbox_api.set_auto_archive_interval(id, interval)
-      @auto_archive_interval = interval
-    end
-
-    # Sets the auto-delete interval for the Sandbox.
-    # The Sandbox will automatically delete after being continuously stopped for the specified interval.
-    #
-    # @param interval [Integer]
-    # @return [Integer]
-    # @raise [Daytona:Sdk::Error]
-    def auto_delete_interval=(interval)
-      raise Sdk::Error, 'Auto-delete interval must be a non-negative integer' if interval.negative?
-
-      sandbox_api.set_auto_delete_interval(id, interval)
-      @auto_delete_interval = interval
-    end
-
-    # Retrieves the preview link for the sandbox at the specified port. If the port is closed,
-    # it will be opened automatically. For private sandboxes, a token is included to grant access
-    # to the URL.
-    #
-    # @param port [Integer]
-    # @return [DaytonaApiClient::PortPreviewUrl]
-    def preview_url(port) = sandbox_api.get_port_preview_url(id, port)
-
-    # Creates an SSH access token for the sandbox.
-    #
-    # @param expires_in_minutes [Integer] TThe number of minutes the SSH access token will be valid for
-    # @return [DaytonaApiClient::SshAccessDto]
-    def create_ssh_access(expires_in_minutes) = sandbox_api.create_ssh_access(id, { expires_in_minutes: })
-
-    # Revokes an SSH access token for the sandbox.
-    #
-    # @param token [String]
-    # @return [void]
-    def revoke_ssh_access(token) = sandbox_api.revoke_ssh_access(id, token:)
 
     #  Validates an SSH access token for the sandbox.
     #
