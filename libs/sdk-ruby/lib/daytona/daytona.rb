@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'uri'
+require 'json'
 
 module Daytona
   class Daytona
@@ -61,32 +62,28 @@ module Daytona
         params[:auto_delete_interval] = 0
       end
 
-      sandbox_dto = sandbox_api.create_sandbox(
-        DaytonaApiClient::CreateSandbox.new(
-          snapshot: params[:snapshot],
-          user: params[:user],
-          env: params.fetch(:env, {}),
-          labels: labels,
-          public: params[:public],
-          network_block_all: params[:network_block_all],
-          network_allow_list: params[:network_allow_list],
-          target: params.fetch(:target, config.target),
-          cpu: params[:cpu],
-          gpu: params[:gpu],
-          memory: params[:memory],
-          disk: params[:disk],
-          auto_stop_interval: params[:auto_stop_interval],
-          auto_archive_interval: params[:auto_archive_interval],
-          auto_delete_interval: params[:auto_delete_interval],
-          volumes: params[:volumes],
-          build_info: params[:build_info]
+      to_sandbox(
+        sandbox_dto: sandbox_api.create_sandbox(
+          DaytonaApiClient::CreateSandbox.new(
+            snapshot: params[:snapshot],
+            user: params[:user],
+            env: params.fetch(:env, {}),
+            labels: labels,
+            public: params[:public],
+            network_block_all: params[:network_block_all],
+            network_allow_list: params[:network_allow_list],
+            target: params.fetch(:target, config.target),
+            cpu: params[:cpu],
+            gpu: params[:gpu],
+            memory: params[:memory],
+            disk: params[:disk],
+            auto_stop_interval: params[:auto_stop_interval],
+            auto_archive_interval: params[:auto_archive_interval],
+            auto_delete_interval: params[:auto_delete_interval],
+            volumes: params[:volumes],
+            build_info: params[:build_info]
+          )
         )
-      )
-
-      Sandbox.new(
-        sandbox_dto:,
-        config:,
-        sandbox_api:
       )
     end
 
@@ -100,7 +97,32 @@ module Daytona
     #
     # @param id [String]
     # @return [Daytona::Sandbox]
-    def get(id) = Sandbox.new(sandbox_dto: sandbox_api.get_sandbox(id), config:, sandbox_api:)
+    def get(id) = to_sandbox(sandbox_dto: sandbox_api.get_sandbox(id))
+
+    # Finds a Sandbox by its ID or labels.
+    #
+    # @param id [String, Nil]
+    # @param labels [Hash<String, String>]
+    # @return [Daytona::Sandbox]
+    # @raise [Daytona::Sdk::Error]
+    def find_one(id: nil, labels: nil)
+      return get(id) if id
+
+      sandboxes = list(labels)
+      raise Sdk::Error, "No sandbox found with labels #{labels}" if sandboxes.empty?
+
+      sandboxes.first
+    end
+
+    # Lists Sandboxes filtered by labels.
+    #
+    # @param labels [Hash<String, String>]
+    # @return [Array<Daytona::Sandbox>]
+    def list(labels)
+      sandbox_api
+        .list_sandboxes(labels: JSON.dump(labels))
+        .map { |sandbox_dto| to_sandbox(sandbox_dto:) }
+    end
 
     private
 
@@ -135,7 +157,9 @@ module Daytona
       end
     end
 
-    def code_toolboox(language); end
+    # @param sandbox_dto [DaytonaApiClient::Sandbox]
+    # @return [Daytona::Sandbox]
+    def to_sandbox(sandbox_dto:) = Sandbox.new(sandbox_dto:, config:, sandbox_api:)
 
     SOURCE_RUBY = 'ruby-sdk'
     private_constant :SOURCE_RUBY

@@ -131,4 +131,48 @@ RSpec.describe Daytona::Daytona do
       expect(stub).to have_been_requested
     end
   end
+
+  describe '#find_one' do
+    it 'fetches sandbox by id' do
+      stub = stub_request(:get, 'https://app.daytona.io/api/sandbox/0xff')
+             .to_return(body: sandbox_response, status: 200, headers: {})
+
+      daytona.find_one(id: '0xff')
+      expect(stub).to have_been_requested
+    end
+
+    it 'finds first sandbox matching labels', :aggregate_failures do
+      stub = stub_request(:get, 'https://app.daytona.io/api/sandbox?labels=%7B%22color%22:%22red%22%7D')
+             .to_return(body: JSON.dump([sandbox_response_data(id: '0xff'),
+                                         sandbox_response_data(id: '0x00')]),
+                        status: 200, headers: {})
+
+      sandbox = daytona.find_one(labels: { color: 'red' })
+      expect(sandbox).to have_attributes(id: '0xff')
+      expect(stub).to have_been_requested
+    end
+
+    it 'fails when no sandbox is matching the requested labels', :aggregate_failures do
+      labels = { color: 'red' }
+      stub = stub_request(:get, 'https://app.daytona.io/api/sandbox?labels=%7B%22color%22:%22red%22%7D')
+             .to_return(body: JSON.dump([]), status: 200, headers: {})
+
+      expect do
+        daytona.find_one(labels:)
+      end.to raise_error(Daytona::Sdk::Error, "No sandbox found with labels #{labels}")
+      expect(stub).to have_been_requested
+    end
+  end
+
+  describe '#list' do
+    it 'lists sandboxes that match the labels' do
+      stub = stub_request(:get, 'https://app.daytona.io/api/sandbox?labels=%7B%22color%22:%22red%22%7D')
+             .to_return(body: JSON.dump([sandbox_response_data(id: '0xff'),
+                                         sandbox_response_data(id: '0x00')]),
+                        status: 200, headers: {})
+
+      daytona.find_one(labels: { color: 'red' })
+      expect(stub).to have_been_requested
+    end
+  end
 end
