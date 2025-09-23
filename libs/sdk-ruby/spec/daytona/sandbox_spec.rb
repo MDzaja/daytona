@@ -315,4 +315,23 @@ RSpec.describe Daytona::Sandbox do
       expect(stub).to have_been_requested
     end
   end
+
+  describe '#validate_ssh_access' do
+    it 'validates ssh access', :aggregate_failures do # rubocop:disable RSpec/ExampleLength
+      stub = stub_request(:get, 'https://app.daytona.io/api/sandbox/ssh-access/validate?token=tkn_0xbb').to_return(
+        body: ssh_access_validation_response(
+          valid: true, sandboxId: '0xff', runnerId: '0x33', runnerDomain: 'daytona.works'
+        ),
+        headers: {},
+        status: 200
+      )
+
+      ssh_access_validation = sandbox.validate_ssh_access('tkn_0xbb')
+
+      expect(ssh_access_validation).to have_attributes(
+        valid: true, sandbox_id: '0xff', runner_id: '0x33', runner_domain: 'daytona.works'
+      )
+      expect(stub).to have_been_requested
+    end
+  end
 end

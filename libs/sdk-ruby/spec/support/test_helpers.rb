@@ -33,4 +33,14 @@ module TestHelpers
   def ssh_access_response_data(data = {})
     { url: 'https://3000-sandbox-0xff.proxy.daytona.works', token: 'tkn_0xff' }.merge(data)
   end
+
+  # @param data [Hash<Symbol, Object>]
+  # @return [String]
+  def ssh_access_validation_response(data = {}) = JSON.dump(ssh_access_validation_response_data(data))
+
+  # @param data [Hash<Symbol, Object>]
+  # @return [Hash<Symbol, Object>]
+  def ssh_access_validation_response_data(data = {})
+    { valid: true, sandboxId: '0xff', runnerId: '0x33', runnerDomain: 'daytona.works' }.merge(data)
+  end
 end

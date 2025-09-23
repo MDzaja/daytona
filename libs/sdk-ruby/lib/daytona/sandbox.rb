@@ -230,6 +230,12 @@ module Daytona
     # @return [void]
     def revoke_ssh_access(token) = sandbox_api.revoke_ssh_access(id, token:)
 
+    #  Validates an SSH access token for the sandbox.
+    #
+    # @param token [String]
+    # @return [DaytonaApiClient::SshAccessValidationDto]
+    def validate_ssh_access(token) = sandbox_api.validate_ssh_access(token)
+
     private
 
     # @params sandbox_dto [DaytonaApiClient::Sandbox]
