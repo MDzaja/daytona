@@ -197,6 +197,19 @@ module Daytona
       @auto_archive_interval = interval
     end
 
+    # Sets the auto-delete interval for the Sandbox.
+    # The Sandbox will automatically delete after being continuously stopped for the specified interval.
+    #
+    # @param interval [Integer]
+    # @return [Integer]
+    # @raise [Daytona:Sdk::Error]
+    def auto_delete_interval=(interval)
+      raise Sdk::Error, 'Auto-delete interval must be a non-negative integer' if interval.negative?
+
+      sandbox_api.set_auto_delete_interval(id, interval)
+      @auto_delete_interval = interval
+    end
+
     private
 
     # @params sandbox_dto [DaytonaApiClient::Sandbox]

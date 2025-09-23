@@ -251,4 +251,21 @@ RSpec.describe Daytona::Sandbox do
       end.to raise_error(Daytona::Sdk::Error, 'Auto-archive interval must be a non-negative integer')
     end
   end
+
+  describe 'auto_delete_interval=' do
+    it 'sets auto delete interval', :aggregate_failures do
+      stub = stub_request(:post, 'https://app.daytona.io/api/sandbox/0xff/autodelete/10')
+
+      sandbox.auto_delete_interval = 10
+
+      expect(sandbox).to have_attributes(auto_delete_interval: 10)
+      expect(stub).to have_been_requested
+    end
+
+    it 'fails when interval is negative', :aggregate_failures do
+      expect do
+        sandbox.auto_delete_interval = -1
+      end.to raise_error(Daytona::Sdk::Error, 'Auto-delete interval must be a non-negative integer')
+    end
+  end
 end
