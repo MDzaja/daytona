@@ -32,4 +32,73 @@ RSpec.describe Daytona::Sandbox do
       )
     end
   end
+
+  describe '#start' do
+    it 'performs start request and a data refresh', :aggregate_failures do
+      stub = stub_request(:post, 'https://app.daytona.io/api/sandbox/0xff/start').to_return(
+        body: sandbox_response(state: DaytonaApiClient::SandboxState::STARTED),
+        status: 200,
+        headers: {}
+      )
+
+      sandbox.start
+      expect(sandbox).to have_attributes(state: DaytonaApiClient::SandboxState::STARTED)
+      expect(stub).to have_been_requested
+    end
+
+    it 'fails when sandbox encounters an error state', :aggregate_failures do
+      start_stub = stub_request(:post, 'https://app.daytona.io/api/sandbox/0xff/start').to_return(
+        body: sandbox_response(state: DaytonaApiClient::SandboxState::ERROR),
+        status: 200,
+        headers: {}
+      )
+
+      expect do
+        sandbox.start
+      end.to raise_error(Daytona::Sdk::Error, 'Sandbox 0xff failed to start with state: error, error reason: ')
+      expect(start_stub).to have_been_requested
+    end
+
+    it 'fails when sandbox encounters a build failed state', :aggregate_failures do # rubocop:disable RSpec/ExampleLength
+      start_stub = stub_request(:post, 'https://app.daytona.io/api/sandbox/0xff/start').to_return(
+        body: sandbox_response(state: DaytonaApiClient::SandboxState::RESTORING),
+        status: 200,
+        headers: {}
+      )
+      refresh_stub = stub_request(:get, 'https://app.daytona.io/api/sandbox/0xff').to_return(
+        body: sandbox_response(state: DaytonaApiClient::SandboxState::BUILD_FAILED),
+        status: 200,
+        headers: {}
+      )
+
+      expect do
+        sandbox.start
+      end.to raise_error(Daytona::Sdk::Error, 'Sandbox 0xff failed to start with state: build_failed, error reason: ')
+      expect(start_stub).to have_been_requested
+      expect(refresh_stub).to have_been_requested
+    end
+
+    it 'waits for sandbox to be ready', :aggregate_failures do # rubocop:disable RSpec/ExampleLength
+      start_stub = stub_request(:post, 'https://app.daytona.io/api/sandbox/0xff/start').to_return(
+        body: sandbox_response(state: DaytonaApiClient::SandboxState::RESTORING),
+        status: 200,
+        headers: {}
+      )
+      first_refresh_stub = stub_request(:get, 'https://app.daytona.io/api/sandbox/0xff').to_return(
+        body: sandbox_response(state: DaytonaApiClient::SandboxState::RESTORING),
+        status: 200,
+        headers: {}
+      )
+      second_refresh_stub = stub_request(:get, 'https://app.daytona.io/api/sandbox/0xff').to_return(
+        body: sandbox_response(state: DaytonaApiClient::SandboxState::STARTED),
+        status: 200,
+        headers: {}
+      )
+
+      sandbox.start
+      expect(start_stub).to have_been_requested
+      expect(first_refresh_stub).to have_been_requested
+      expect(second_refresh_stub).to have_been_requested
+    end
+  end
 end

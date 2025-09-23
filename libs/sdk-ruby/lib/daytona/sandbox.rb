@@ -1,7 +1,11 @@
 # frozen_string_literal: true
 
+require 'timeout'
+
 module Daytona
   class Sandbox
+    DEFAULT_TIMEOUT = 60
+
     # @return [String] The ID of the sandbox
     attr_accessor :id
 
@@ -108,6 +112,16 @@ module Daytona
       refresh
     end
 
+    # Starts the Sandbox and waits for it to be ready.
+    #
+    # @param timeout [Numeric] Maximum wait time in seconds (defaults to 60 s).
+    # @return [void]
+    def start(timeout = DEFAULT_TIMEOUT)
+      start_at = Time.now
+      process_response(sandbox_api.start_sandbox(id))
+      monitor_wait_for_start([NO_TIMEOUT, timeout - (Time.now - start_at)].max)
+    end
+
     private
 
     # @return [void]
@@ -143,5 +157,41 @@ module Daytona
       self.updated_at = sandbox_dto.updated_at
       self.daemon_version = sandbox_dto.daemon_version
     end
+
+    # Monitors #wait_for_start not to exceed max execution time.
+    #
+    # @param timeout [Numeric] Maximum wait time in seconds (defaults to 60 s).
+    # @return [void]
+    # @raise [Daytona::Sdk::Error]
+    def monitor_wait_for_start(timeout = DEFAULT_TIMEOUT)
+      Timeout.timeout(
+        timeout,
+        Sdk::Error,
+        "Sandbox #{id} failed to become ready within the #{timeout} seconds timeout period"
+      ) do
+        wait_for_start
+      end
+    end
+
+    # Waits for the Sandbox to reach the 'started' state. Polls the Sandbox status until it
+    # reaches the 'started' state or encounters an error.
+    #
+    # @return [void]
+    # @raise [Daytona::Sdk::Error]
+    def wait_for_start
+      loop do
+        case state
+        when DaytonaApiClient::SandboxState::STARTED then return
+        when DaytonaApiClient::SandboxState::ERROR, DaytonaApiClient::SandboxState::BUILD_FAILED
+          raise Sdk::Error, "Sandbox #{id} failed to start with state: #{state}, error reason: #{error_reason}"
+        end
+
+        sleep(0.1)
+        refresh
+      end
+    end
+
+    NO_TIMEOUT = 0
+    private_constant :NO_TIMEOUT
   end
 end

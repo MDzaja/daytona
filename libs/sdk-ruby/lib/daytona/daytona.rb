@@ -124,6 +124,13 @@ module Daytona
         .map { |sandbox_dto| to_sandbox(sandbox_dto:) }
     end
 
+    # Starts a Sandbox and waits for it to be ready.
+    #
+    # @param sandbox [Daytona::Sandbox]
+    # @param timeout [Numeric] Maximum wait time in seconds (defaults to 60 s).
+    # @return [void]
+    def start(sandbox, timeout = Sandbox::DEFAULT_TIMEOUT) = sandbox.start(timeout)
+
     private
 
     # @return [void]
