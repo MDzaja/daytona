@@ -168,4 +168,20 @@ RSpec.describe Daytona::Sandbox do
       expect(second_refresh_stub).to have_been_requested
     end
   end
+
+  describe '#refresh' do
+    it 'fetches the data from API', :aggregate_failures do
+      updated_at = Time.now.to_s
+      stub = stub_request(:get, 'https://app.daytona.io/api/sandbox/0xff').to_return(
+        body: sandbox_response(updatedAt: updated_at),
+        status: 200,
+        headers: {}
+      )
+
+      sandbox.refresh
+
+      expect(sandbox).to have_attributes(updated_at:)
+      expect(stub).to have_been_requested
+    end
+  end
 end

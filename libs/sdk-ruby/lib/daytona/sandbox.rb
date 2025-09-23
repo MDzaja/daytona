@@ -144,10 +144,12 @@ module Daytona
       end
     end
 
-    private
-
+    # Refresh the Sandbox data from the API.
+    #
     # @return [void]
     def refresh = process_response(sandbox_api.get_sandbox(id))
+
+    private
 
     # @params sandbox_dto [DaytonaApiClient::Sandbox]
     # @return [void]
