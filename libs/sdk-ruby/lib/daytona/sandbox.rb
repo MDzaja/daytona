@@ -153,7 +153,7 @@ module Daytona
     #
     # @param labels [Hash<String, String>]
     # @return [Hash<String, String>]
-    def replace_labels(labels)
+    def labels=(labels)
       @labels = sandbox_api.replace_labels(id, DaytonaApiClient::SandboxLabels.build_from_hash(labels:)).labels
     end
 
