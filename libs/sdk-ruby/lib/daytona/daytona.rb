@@ -14,12 +14,16 @@ module Daytona
     # @return [DaytonaApiClient::SandboxApi]
     attr_reader :sandbox_api
 
+    # @return [DaytonaApiClient::ToolboxApi]
+    attr_reader :toolbox_api
+
     # @param config [Daytona::Config] Configuration options. Defaults to Daytona::Config.new
     def initialize(config = Config.new)
       @config = config
       ensure_access_token_defined
       @api_client = build_api_client
       @sandbox_api = DaytonaApiClient::SandboxApi.new(api_client)
+      @toolbox_api = DaytonaApiClient::ToolboxApi.new(api_client)
     end
 
     # Creates a sandbox with the specified parameters
@@ -173,7 +177,7 @@ module Daytona
 
     # @param sandbox_dto [DaytonaApiClient::Sandbox]
     # @return [Daytona::Sandbox]
-    def to_sandbox(sandbox_dto:) = Sandbox.new(sandbox_dto:, config:, sandbox_api:)
+    def to_sandbox(sandbox_dto:) = Sandbox.new(sandbox_dto:, config:, sandbox_api:, toolbox_api:)
 
     SOURCE_RUBY = 'ruby-sdk'
     private_constant :SOURCE_RUBY

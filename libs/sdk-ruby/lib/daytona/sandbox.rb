@@ -97,13 +97,18 @@ module Daytona
     # @return [DaytonaApiClient::SandboxApi]
     attr_reader :sandbox_api
 
+    # @return [DaytonaApiClient::ToolboxApi]
+    attr_reader :toolbox_api
+
     # @params sandbox_dto [DaytonaApiClient::Sandbox]
     # @params config [Daytona::Config]
     # @params sandbox_api [DaytonaApiClient::SandboxApi]
-    def initialize(sandbox_dto:, config:, sandbox_api:)
+    # @params toolbox_api [DaytonaApiClient::ToolboxApi]
+    def initialize(sandbox_dto:, config:, sandbox_api:, toolbox_api:)
       process_response(sandbox_dto)
       @config = config
       @sandbox_api = sandbox_api
+      @toolbox_api = toolbox_api
     end
 
     # Archives the sandbox, making it inactive and preserving its state. When sandboxes are

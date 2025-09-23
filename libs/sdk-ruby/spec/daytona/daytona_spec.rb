@@ -95,7 +95,10 @@ RSpec.describe Daytona::Daytona do
   end
 
   describe '#delete' do
-    let(:sandbox) { Daytona::Sandbox.new(sandbox_dto:, config: daytona.config, sandbox_api: daytona.sandbox_api) }
+    let(:sandbox) do
+      Daytona::Sandbox.new(sandbox_dto:, config: daytona.config, sandbox_api: daytona.sandbox_api,
+                           toolbox_api: daytona.toolbox_api)
+    end
 
     let(:sandbox_dto) { DaytonaApiClient::Sandbox.build_from_hash(sandbox_response_data) }
 
@@ -177,7 +180,10 @@ RSpec.describe Daytona::Daytona do
   end
 
   describe '#start' do
-    let(:sandbox) { Daytona::Sandbox.new(sandbox_dto:, config: daytona.config, sandbox_api: daytona.sandbox_api) }
+    let(:sandbox) do
+      Daytona::Sandbox.new(sandbox_dto:, config: daytona.config, sandbox_api: daytona.sandbox_api,
+                           toolbox_api: daytona.toolbox_api)
+    end
 
     let(:sandbox_dto) { DaytonaApiClient::Sandbox.build_from_hash(sandbox_response_data) }
 
@@ -195,7 +201,10 @@ RSpec.describe Daytona::Daytona do
   end
 
   describe '#stop' do
-    let(:sandbox) { Daytona::Sandbox.new(sandbox_dto:, config: daytona.config, sandbox_api: daytona.sandbox_api) }
+    let(:sandbox) do
+      Daytona::Sandbox.new(sandbox_dto:, config: daytona.config, sandbox_api: daytona.sandbox_api,
+                           toolbox_api: daytona.toolbox_api)
+    end
 
     let(:sandbox_dto) { DaytonaApiClient::Sandbox.build_from_hash(sandbox_response_data) }
 

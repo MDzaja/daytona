@@ -3,7 +3,10 @@
 RSpec.describe Daytona::Sandbox do
   include TestHelpers
 
-  subject(:sandbox) { described_class.new(sandbox_dto:, config: daytona.config, sandbox_api: daytona.sandbox_api) }
+  subject(:sandbox) do
+    described_class.new(sandbox_dto:, config: daytona.config, sandbox_api: daytona.sandbox_api,
+                        toolbox_api: daytona.toolbox_api)
+  end
 
   let(:sandbox_dto) { DaytonaApiClient::Sandbox.build_from_hash(sandbox_response_data) }
 
