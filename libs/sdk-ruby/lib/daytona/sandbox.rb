@@ -149,6 +149,14 @@ module Daytona
     # @return [void]
     def refresh = process_response(sandbox_api.get_sandbox(id))
 
+    # Sets labels for the Sandbox.
+    #
+    # @param labels [Hash<String, String>]
+    # @return [Hash<String, String>]
+    def replace_labels(labels)
+      self.labels = sandbox_api.replace_labels(id, DaytonaApiClient::SandboxLabels.build_from_hash(labels:)).labels
+    end
+
     private
 
     # @params sandbox_dto [DaytonaApiClient::Sandbox]

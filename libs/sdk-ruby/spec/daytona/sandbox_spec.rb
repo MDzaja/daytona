@@ -184,4 +184,20 @@ RSpec.describe Daytona::Sandbox do
       expect(stub).to have_been_requested
     end
   end
+
+  describe '#replace_labels' do
+    it 'replaces labels', :aggregate_failures do
+      labels = { 'color' => 'red' }
+      stub = stub_request(:put, 'https://app.daytona.io/api/sandbox/0xff/labels').to_return(
+        body: sandbox_response(labels:),
+        status: 200,
+        headers: {}
+      )
+
+      sandbox.replace_labels(labels)
+
+      expect(sandbox.labels).to eq(labels)
+      expect(stub).to have_been_requested
+    end
+  end
 end
