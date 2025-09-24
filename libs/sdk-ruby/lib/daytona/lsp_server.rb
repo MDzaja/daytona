@@ -34,6 +34,19 @@ module Daytona
       @sandbox_id = sandbox_id
     end
 
+    # Notifies the language server that a file has been opened.
+    # This method should be called when a file is opened in the editor to enable
+    # language features like diagnostics and completions for that file. The server
+    # will begin tracking the file's contents and providing language features.
+    #
+    # @return [void]
+    def did_open(path)
+      toolbox_api.lsp_did_open(
+        sandbox_id,
+        DaytonaApiClient::LspDocumentRequest.new(language_id:, path_to_project:, uri: "file://#{path}")
+      )
+    end
+
     # Starts the language server.
     # This method must be called before using any other LSP functionality.
     # It initializes the language server for the specified language and project.
