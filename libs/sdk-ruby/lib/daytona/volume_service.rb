@@ -9,11 +9,17 @@ module Daytona
       @volumes_api = volumes_api
     end
 
-    # Create new Volume
+    # Create new Volume.
     #
     # @param name [String]
     # @return [Daytona::Volume]
     def create(name) = Volume.new(volumes_api.create_volume(DaytonaApiClient::CreateVolume.new(name:)))
+
+    # Delete a Volume.
+    #
+    # @param volume [Daytona::Volume]
+    # @return [void]
+    def delete(volume) = volumes_api.delete_volume(volume.id)
 
     private
 
