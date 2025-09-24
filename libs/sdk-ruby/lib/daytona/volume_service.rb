@@ -32,6 +32,13 @@ module Daytona
       create(name)
     end
 
+    # List all Volumes.
+    #
+    # @return [Array<Daytona::Volume>]
+    def list
+      volumes_api.list_volumes.map { |volume| Volume.new(volume) }
+    end
+
     private
 
     # @return [DaytonaApiClient::VolumesApi]

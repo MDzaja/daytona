@@ -121,4 +121,29 @@ RSpec.describe Daytona::VolumeService do
       expect(stub).to have_been_requested
     end
   end
+
+  describe '#list' do
+    it 'lists all volumes', :aggregate_failures do # rubocop:disable RSpec/ExampleLength
+      now = Time.now.to_s
+      stub = stub_request(:get, 'https://app.daytona.io/api/volumes')
+             .to_return(
+               body: to_json([volume_response_data(createdAt: now, updatedAt: now, lastUsedAt: now)]),
+               headers: {}, status: 200
+             )
+
+      volumes = service.list
+      expect(volumes).to match_array(
+        an_object_having_attributes(
+          id: '0x34',
+          name: 'data',
+          organization_id: '1',
+          state: DaytonaApiClient::VolumeState::READY,
+          created_at: now,
+          updated_at: now,
+          last_used_at: now
+        )
+      )
+      expect(stub).to have_been_requested
+    end
+  end
 end
