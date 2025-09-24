@@ -21,6 +21,17 @@ module Daytona
     # @return [void]
     def delete(volume) = volumes_api.delete_volume(volume.id)
 
+    # @param name [String]
+    # @param create [Boolean]
+    # @return [Daytona::Volume]
+    def get(name:, create: false)
+      Volume.new(volumes_api.get_volume_by_name(name))
+    rescue DaytonaApiClient::ApiError => e
+      raise unless create && e.code == 404 && e.message.include?("Volume with name #{name} not found")
+
+      create(name)
+    end
+
     private
 
     # @return [DaytonaApiClient::VolumesApi]

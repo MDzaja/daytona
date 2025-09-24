@@ -3,6 +3,10 @@
 require 'json'
 
 module TestHelpers
+  # @param data [Object]
+  # @return [String]
+  def to_json(data) = JSON.dump(data)
+
   # @param data [Hash<Symbol, Object>]
   # @return [String]
   def sandbox_response(data = {}) = JSON.dump(sandbox_response_data(data))

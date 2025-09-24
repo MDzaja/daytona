@@ -37,7 +37,7 @@ RSpec.describe Daytona::VolumeService do
         DaytonaApiClient::VolumeDto.new(
           id: '0x33',
           name: 'data',
-          organization_id: 1,
+          organization_id: '1',
           state: DaytonaApiClient::VolumeState::READY,
           created_at: now,
           updated_at: now,
@@ -50,6 +50,74 @@ RSpec.describe Daytona::VolumeService do
       stub = stub_request(:delete, 'https://app.daytona.io/api/volumes/0x33')
 
       service.delete(volume)
+      expect(stub).to have_been_requested
+    end
+  end
+
+  describe '#get' do
+    it 'gets volume by name', :aggregate_failures do # rubocop:disable RSpec/ExampleLength
+      now = Time.now.to_s
+      stub = stub_request(:get, 'https://app.daytona.io/api/volumes/by-name/data')
+             .to_return(body: volume_response(createdAt: now, updatedAt: now,
+                                              lastUsedAt: now), headers: {}, status: 200)
+
+      volume = service.get(name: 'data')
+      expect(volume).to have_attributes(
+        id: '0x34',
+        name: 'data',
+        organization_id: '1',
+        state: DaytonaApiClient::VolumeState::READY,
+        created_at: now,
+        updated_at: now,
+        last_used_at: now
+      )
+      expect(stub).to have_been_requested
+    end
+
+    it "creates new volume when name doesn't exist and create is requested", :aggregate_failures do # rubocop:disable RSpec/ExampleLength
+      now = Time.now.to_s
+      get_stub = stub_request(:get, 'https://app.daytona.io/api/volumes/by-name/data')
+                 .to_return(
+                   body: to_json(
+                     statusCode: 404,
+                     timestamp: '2025-09-24T07:32:32.108Z',
+                     path: '/api/volumes/by-name/data',
+                     error: 'Not Found', message: 'Volume with name data not found'
+                   ), headers: {}, status: 404
+                 )
+      create_stub = stub_request(:post, 'https://app.daytona.io/api/volumes')
+                    .with(body: JSON.dump(name: 'data'))
+                    .to_return(body: volume_response(createdAt: now, updatedAt: now,
+                                                     lastUsedAt: now), headers: {}, status: 200)
+
+      volume = service.get(name: 'data', create: true)
+      expect(volume).to have_attributes(
+        id: '0x34',
+        name: 'data',
+        organization_id: '1',
+        state: DaytonaApiClient::VolumeState::READY,
+        created_at: now,
+        updated_at: now,
+        last_used_at: now
+      )
+      expect(get_stub).to have_been_requested
+      expect(create_stub).to have_been_requested
+    end
+
+    it "fails when name doesn't exist and creation 't requested", :aggregate_failures do # rubocop:disable RSpec/ExampleLength
+      stub = stub_request(:get, 'https://app.daytona.io/api/volumes/by-name/data')
+             .to_return(
+               body: to_json(
+                 statusCode: 404,
+                 timestamp: '2025-09-24T07:32:32.108Z',
+                 path: '/api/volumes/by-name/data',
+                 error: 'Not Found',
+                 message: 'Volume with name data not found'
+               ),
+               headers: {}, status: 404
+             )
+
+      expect { service.get(name: 'data') }.to raise_error(DaytonaApiClient::ApiError)
       expect(stub).to have_been_requested
     end
   end
