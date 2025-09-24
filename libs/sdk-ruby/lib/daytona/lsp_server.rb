@@ -45,5 +45,17 @@ module Daytona
         DaytonaApiClient::LspServerRequest.new(language_id:, path_to_project:)
       )
     end
+
+    # Stops the language server.
+    # This method should be called when the LSP server is no longer needed to
+    # free up system resources.
+    #
+    # @return [void]
+    def stop
+      toolbox_api.lsp_stop(
+        sandbox_id,
+        DaytonaApiClient::LspServerRequest.new(language_id:, path_to_project:)
+      )
+    end
   end
 end
