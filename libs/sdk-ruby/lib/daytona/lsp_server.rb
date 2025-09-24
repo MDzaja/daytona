@@ -67,6 +67,13 @@ module Daytona
     # @return [Array<DaytonaApiClient::LspSymbol]
     def document_symbols(path) = toolbox_api.lsp_document_symbols(sandbox_id, language_id, path_to_project, uri(path))
 
+    # Searches for symbols matching the query string across all files
+    # in the Sandbox.
+    #
+    # @param query [String]
+    # @return [Array<DaytonaApiClient::LspSymbol]
+    def sandbox_symbols(query) = toolbox_api.lsp_workspace_symbols(sandbox_id, language_id, path_to_project, query)
+
     # Starts the language server.
     # This method must be called before using any other LSP functionality.
     # It initializes the language server for the specified language and project.

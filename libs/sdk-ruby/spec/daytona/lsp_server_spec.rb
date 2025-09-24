@@ -49,6 +49,17 @@ RSpec.describe Daytona::LspServer do
     end
   end
 
+  describe '#sandbox_symbols' do
+    it 'searches for symbols matching query' do
+      stub = stub_request(:get, 'https://app.daytona.io/api/toolbox/0xff/toolbox/lsp/workspace-symbols?languageId=python&pathToProject=workspace/project&query=User')
+             .to_return(body: JSON.dump([]), headers: {}, status: 200)
+
+      lsp_server.sandbox_symbols('User')
+
+      expect(stub).to have_been_requested
+    end
+  end
+
   describe '#start' do
     it 'starts lsp server' do
       stub = stub_request(:post, 'https://app.daytona.io/api/toolbox/0xff/toolbox/lsp/start')
