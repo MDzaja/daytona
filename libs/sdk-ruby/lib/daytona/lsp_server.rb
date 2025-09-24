@@ -43,7 +43,7 @@ module Daytona
     def did_close(path)
       toolbox_api.lsp_did_close(
         sandbox_id,
-        DaytonaApiClient::LspDocumentRequest.new(language_id:, path_to_project:, uri: "file://#{path}")
+        DaytonaApiClient::LspDocumentRequest.new(language_id:, path_to_project:, uri: uri(path))
       )
     end
 
@@ -57,9 +57,15 @@ module Daytona
     def did_open(path)
       toolbox_api.lsp_did_open(
         sandbox_id,
-        DaytonaApiClient::LspDocumentRequest.new(language_id:, path_to_project:, uri: "file://#{path}")
+        DaytonaApiClient::LspDocumentRequest.new(language_id:, path_to_project:, uri: uri(path))
       )
     end
+
+    # Gets symbol information (functions, classes, variables, etc.) from a document.
+    #
+    # @param path [String]
+    # @return [Array<DaytonaApiClient::LspSymbol]
+    def document_symbols(path) = toolbox_api.lsp_document_symbols(sandbox_id, language_id, path_to_project, uri(path))
 
     # Starts the language server.
     # This method must be called before using any other LSP functionality.
@@ -84,5 +90,13 @@ module Daytona
         DaytonaApiClient::LspServerRequest.new(language_id:, path_to_project:)
       )
     end
+
+    private
+
+    # Convert path to file uri.
+    #
+    # @param path [String]
+    # @return [String]
+    def uri(path) = "file://#{path}"
   end
 end

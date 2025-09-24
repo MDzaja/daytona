@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'json'
+
 RSpec.describe Daytona::LspServer do
   include TestHelpers
 
@@ -31,6 +33,17 @@ RSpec.describe Daytona::LspServer do
              .with(body: JSON.dump(languageId: :python, pathToProject: 'workspace/project', uri: 'file://lib/main.rb'))
 
       lsp_server.did_close('lib/main.rb')
+
+      expect(stub).to have_been_requested
+    end
+  end
+
+  describe '#document_symbols' do
+    it 'retrieves symbol information' do
+      stub = stub_request(:get, 'https://app.daytona.io/api/toolbox/0xff/toolbox/lsp/document-symbols?languageId=python&pathToProject=workspace/project&uri=file://lib/main.rb')
+             .to_return(body: JSON.dump([]), headers: {}, status: 200)
+
+      lsp_server.document_symbols('lib/main.rb')
 
       expect(stub).to have_been_requested
     end
