@@ -340,10 +340,12 @@ RSpec.describe Daytona::Sandbox do
 
   describe 'create_lsp_server' do
     it 'initializes LSP server instance' do
-      lsp_server = sandbox.create_lsp_server(language: Daytona::LspServer::Language::PYTHON, path: 'workspace/project')
+      lsp_server = sandbox.create_lsp_server(
+        language_id: Daytona::LspServer::Language::PYTHON, path_to_project: 'workspace/project'
+      )
 
       expect(lsp_server).to have_attributes(
-        language: Daytona::LspServer::Language::PYTHON, path: 'workspace/project', sandbox_id: '0xff'
+        language_id: Daytona::LspServer::Language::PYTHON, path_to_project: 'workspace/project', sandbox_id: '0xff'
       )
     end
   end

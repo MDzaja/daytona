@@ -239,11 +239,13 @@ module Daytona
     # The LSP server provides language-specific features like code completion,
     # diagnostics, and more.
     #
-    # @param language [Symbol] The language server type (e.g., Daytona::LspServer::Language.PYTHON)
-    # @param path [String] Path to the project root directory. Relative paths are resolved
+    # @param language_id [Symbol] The language server type (e.g., Daytona::LspServer::Language.PYTHON)
+    # @param path_to_project [String] Path to the project root directory. Relative paths are resolved
     #                      based on the sandbox working directory.
     # @return [Daytona::LspServer]
-    def create_lsp_server(language:, path:) = LspServer.new(language:, path:, toolbox_api:, sandbox_id: id)
+    def create_lsp_server(language_id:, path_to_project:)
+      LspServer.new(language_id:, path_to_project:, toolbox_api:, sandbox_id: id)
+    end
 
     #  Validates an SSH access token for the sandbox.
     #
