@@ -11,6 +11,10 @@ module Daytona
       ].freeze
     end
 
+    # Represents a zero-based position in a text document,
+    # specified by line number and character offset.
+    Position = Data.define(:line, :character)
+
     # @return [Symbol]
     attr_reader :language_id
 
@@ -32,6 +36,23 @@ module Daytona
       @path_to_project = path_to_project
       @toolbox_api = toolbox_api
       @sandbox_id = sandbox_id
+    end
+
+    # Gets completion suggestions at a position in a file
+    #
+    # @param path [String]
+    # @param position [Daytona::LspServer::Position]
+    # @return [DaytonaApiClient::CompletionList]
+    def completions(path:, position:)
+      toolbox_api.lsp_completions(
+        sandbox_id,
+        DaytonaApiClient::LspCompletionParams.new(
+          language_id:,
+          path_to_project:,
+          uri: uri(path),
+          position: DaytonaApiClient::Position.new(line: position.line, character: position.character)
+        )
+      )
     end
 
     # Notify the language server that a file has been closed.

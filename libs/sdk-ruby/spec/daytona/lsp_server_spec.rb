@@ -16,12 +16,23 @@ RSpec.describe Daytona::LspServer do
 
   let(:daytona) { Daytona::Daytona.new }
 
+  describe '#completions' do
+    it 'retrieves completions' do
+      stub = stub_request(:post, 'https://app.daytona.io/api/toolbox/0xff/toolbox/lsp/completions')
+             .with(body: JSON.dump(languageId: :python, pathToProject: 'workspace/project', uri: 'file://lib/main.py',
+                                   position: { line: 11, character: 23 }))
+
+      lsp_server.completions(path: 'lib/main.py', position: Daytona::LspServer::Position.new(line: 11, character: 23))
+      expect(stub).to have_been_requested
+    end
+  end
+
   describe '#did_open' do
     it 'notifies lsp server file has been opened' do
       stub = stub_request(:post, 'https://app.daytona.io/api/toolbox/0xff/toolbox/lsp/did-open')
-             .with(body: JSON.dump(languageId: :python, pathToProject: 'workspace/project', uri: 'file://lib/main.rb'))
+             .with(body: JSON.dump(languageId: :python, pathToProject: 'workspace/project', uri: 'file://lib/main.py'))
 
-      lsp_server.did_open('lib/main.rb')
+      lsp_server.did_open('lib/main.py')
 
       expect(stub).to have_been_requested
     end
@@ -30,9 +41,9 @@ RSpec.describe Daytona::LspServer do
   describe '#did_close' do
     it 'notifies lsp server file has been closed' do
       stub = stub_request(:post, 'https://app.daytona.io/api/toolbox/0xff/toolbox/lsp/did-close')
-             .with(body: JSON.dump(languageId: :python, pathToProject: 'workspace/project', uri: 'file://lib/main.rb'))
+             .with(body: JSON.dump(languageId: :python, pathToProject: 'workspace/project', uri: 'file://lib/main.py'))
 
-      lsp_server.did_close('lib/main.rb')
+      lsp_server.did_close('lib/main.py')
 
       expect(stub).to have_been_requested
     end
@@ -40,10 +51,10 @@ RSpec.describe Daytona::LspServer do
 
   describe '#document_symbols' do
     it 'retrieves symbol information' do
-      stub = stub_request(:get, 'https://app.daytona.io/api/toolbox/0xff/toolbox/lsp/document-symbols?languageId=python&pathToProject=workspace/project&uri=file://lib/main.rb')
+      stub = stub_request(:get, 'https://app.daytona.io/api/toolbox/0xff/toolbox/lsp/document-symbols?languageId=python&pathToProject=workspace/project&uri=file://lib/main.py')
              .to_return(body: JSON.dump([]), headers: {}, status: 200)
 
-      lsp_server.document_symbols('lib/main.rb')
+      lsp_server.document_symbols('lib/main.py')
 
       expect(stub).to have_been_requested
     end
