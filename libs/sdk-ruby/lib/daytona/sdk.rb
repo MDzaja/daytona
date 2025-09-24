@@ -10,6 +10,7 @@ require_relative 'daytona'
 require_relative 'lsp_server'
 require_relative 'sandbox'
 require_relative 'volume'
+require_relative 'volume_service'
 
 module Daytona
   module Sdk

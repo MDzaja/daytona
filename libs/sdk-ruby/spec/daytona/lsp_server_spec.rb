@@ -3,8 +3,6 @@
 require 'json'
 
 RSpec.describe Daytona::LspServer do
-  include TestHelpers
-
   subject(:lsp_server) do
     described_class.new(
       language_id: Daytona::LspServer::Language::PYTHON,

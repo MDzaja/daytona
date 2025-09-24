@@ -17,7 +17,7 @@ module Daytona
     # @return [DaytonaApiClient::ToolboxApi]
     attr_reader :toolbox_api
 
-    # @return [Daytona::Volume]
+    # @return [Daytona::VolumeService]
     attr_reader :volume
 
     # @param config [Daytona::Config] Configuration options. Defaults to Daytona::Config.new
@@ -27,7 +27,7 @@ module Daytona
       @api_client = build_api_client
       @sandbox_api = DaytonaApiClient::SandboxApi.new(api_client)
       @toolbox_api = DaytonaApiClient::ToolboxApi.new(api_client)
-      @volume = Volume.new(DaytonaApiClient::VolumesApi.new(api_client))
+      @volume = VolumeService.new(DaytonaApiClient::VolumesApi.new(api_client))
     end
 
     # Creates a sandbox with the specified parameters

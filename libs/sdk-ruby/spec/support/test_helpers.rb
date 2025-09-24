@@ -43,4 +43,16 @@ module TestHelpers
   def ssh_access_validation_response_data(data = {})
     { valid: true, sandboxId: '0xff', runnerId: '0x33', runnerDomain: 'daytona.works' }.merge(data)
   end
+
+  # @param data [Hash<Symbol, Object>]
+  # @return [String]
+  def volume_response(data = {}) = JSON.dump(volume_response_data(data))
+
+  # @param data [Hash<Symbol, Object>]
+  # @return [Hash<Symbol, Object>]
+  def volume_response_data(_data = {})
+    now = Time.now.to_s
+    { id: '0x34', name: 'data', organizationId: '1', state: 'ready', createdAt: now, updatedAt: now, lastUsedAt: now,
+      errorReason: nil }
+  end
 end
