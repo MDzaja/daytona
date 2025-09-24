@@ -15,11 +15,22 @@ RSpec.describe Daytona::LspServer do
   let(:daytona) { Daytona::Daytona.new }
 
   describe '#did_open' do
-    it 'starts lsp server' do
+    it 'notifies lsp server file has been opened' do
       stub = stub_request(:post, 'https://app.daytona.io/api/toolbox/0xff/toolbox/lsp/did-open')
              .with(body: JSON.dump(languageId: :python, pathToProject: 'workspace/project', uri: 'file://lib/main.rb'))
 
       lsp_server.did_open('lib/main.rb')
+
+      expect(stub).to have_been_requested
+    end
+  end
+
+  describe '#did_close' do
+    it 'notifies lsp server file has been closed' do
+      stub = stub_request(:post, 'https://app.daytona.io/api/toolbox/0xff/toolbox/lsp/did-close')
+             .with(body: JSON.dump(languageId: :python, pathToProject: 'workspace/project', uri: 'file://lib/main.rb'))
+
+      lsp_server.did_close('lib/main.rb')
 
       expect(stub).to have_been_requested
     end

@@ -34,11 +34,25 @@ module Daytona
       @sandbox_id = sandbox_id
     end
 
+    # Notify the language server that a file has been closed.
+    # This method should be called when a file is closed in the editor to allow
+    # the language server to clean up any resources associated with that file.
+    #
+    # @param path [String]
+    # @return [void]
+    def did_close(path)
+      toolbox_api.lsp_did_close(
+        sandbox_id,
+        DaytonaApiClient::LspDocumentRequest.new(language_id:, path_to_project:, uri: "file://#{path}")
+      )
+    end
+
     # Notifies the language server that a file has been opened.
     # This method should be called when a file is opened in the editor to enable
     # language features like diagnostics and completions for that file. The server
     # will begin tracking the file's contents and providing language features.
     #
+    # @param path [String]
     # @return [void]
     def did_open(path)
       toolbox_api.lsp_did_open(
