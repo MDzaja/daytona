@@ -1,0 +1,354 @@
+# frozen_string_literal: true
+
+require 'base64'
+require 'json'
+
+module Daytona
+  class Process # rubocop:disable Metrics/ClassLength
+    # @return [Daytona::SandboxPythonCodeToolbox,
+    attr_reader :code_toolbox
+
+    # @return [String] The ID of the Sandbox
+    attr_reader :sandbox_id
+
+    # @return [DaytonaApiClient::ToolboxApi] API client for Sandbox operations
+    attr_reader :toolbox_api
+
+    # @return [Proc] Function to get preview link for a port
+    attr_reader :get_preview_link
+
+    # Initialize a new Process instance
+    #
+    # @param code_toolbox [Daytona::SandboxPythonCodeToolbox, Daytona::SandboxTsCodeToolbox]
+    # @param sandbox_id [String] The ID of the Sandbox
+    # @param toolbox_api [DaytonaApiClient::ToolboxApi] API client for Sandbox operations
+    # @param get_preview_link [Proc] Function to get preview link for a port
+    def initialize(code_toolbox:, sandbox_id:, toolbox_api:, get_preview_link:)
+      @code_toolbox = code_toolbox
+      @sandbox_id = sandbox_id
+      @toolbox_api = toolbox_api
+      @get_preview_link = get_preview_link
+    end
+
+    # Execute a shell command in the Sandbox
+    #
+    # @param command [String] Shell command to execute
+    # @param cwd [String, nil] Working directory for command execution. If not specified, uses the sandbox working directory
+    # @param env [Hash<String, String>, nil] Environment variables to set for the command
+    # @param timeout [Integer, nil] Maximum time in seconds to wait for the command to complete. 0 means wait indefinitely
+    # @return [ExecuteResponse] Command execution results containing exit_code, result, and artifacts
+    #
+    # @example
+    #   # Simple command
+    #   response = sandbox.process.exec("echo 'Hello'")
+    #   puts response.artifacts.stdout
+    #   => "Hello\n"
+    #
+    #   # Command with working directory
+    #   result = sandbox.process.exec("ls", cwd: "workspace/src")
+    #
+    #   # Command with timeout
+    #   result = sandbox.process.exec("sleep 10", timeout: 5)
+    def exec(command:, cwd: nil, env: nil, timeout: nil) # rubocop:disable Metrics/AbcSize, Metrics/MethodLength
+      command = "echo '#{Base64.strict_encode64(command)}' | base64 -d | sh"
+
+      if env && !env.empty?
+        safe_env_exports = env.map do |key, value|
+          "export #{key}=$(echo '#{Base64.strict_encode64(value)}' | base64 -d)"
+        end.join(';')
+        command = "#{safe_env_exports}; #{command}"
+      end
+
+      command = "sh -c \"#{command}\""
+
+      response = toolbox_api.execute_command(sandbox_id, DaytonaApiClient::ExecuteRequest.new(command:, cwd:, timeout:))
+      # Post-process the output to extract ExecutionArtifacts
+      artifacts = parse_output(response.result.split("\n"))
+
+      # Create new response with processed output and charts
+      ExecuteResponse.new(
+        exit_code: response.exit_code,
+        result: artifacts.stdout,
+        artifacts: artifacts
+      )
+    end
+
+    # Execute code in the Sandbox using the appropriate language runtime
+    #
+    # @param code [String] Code to execute
+    # @param params [CodeRunParams, nil] Parameters for code execution
+    # @param timeout [Integer, nil] Maximum time in seconds to wait for the code to complete. 0 means wait indefinitely
+    # @return [ExecuteResponse] Code execution result containing exit_code, result, and artifacts
+    #
+    # @example
+    #   # Run Python code
+    #   response = sandbox.process.code_run(<<~CODE)
+    #     x = 10
+    #     y = 20
+    #     print(f"Sum: {x + y}")
+    #   CODE
+    #   puts response.artifacts.stdout  # Prints: Sum: 30
+    def code_run(code:, params: nil, timeout: nil)
+      exec(command: code_toolbox.get_run_command(code, params), env: params&.env, timeout:)
+    end
+
+    # Creates a new long-running background session in the Sandbox
+    #
+    # Sessions are background processes that maintain state between commands, making them ideal for
+    # scenarios requiring multiple related commands or persistent environment setup.
+    #
+    # @param session_id [String] Unique identifier for the new session
+    # @return [void]
+    #
+    # @example
+    #   # Create a new session
+    #   session_id = "my-session"
+    #   sandbox.process.create_session(session_id)
+    #   session = sandbox.process.get_session(session_id)
+    #   # Do work...
+    #   sandbox.process.delete_session(session_id)
+    def create_session(session_id)
+      toolbox_api.create_session(sandbox_id, DaytonaApiClient::CreateSessionRequest.new(session_id:))
+    end
+
+    # Gets a session in the Sandbox
+    #
+    # @param session_id [String] Unique identifier of the session to retrieve
+    # @return [DaytonaApiClient::Session] Session information including session_id and commands
+    #
+    # @example
+    #   session = sandbox.process.get_session("my-session")
+    #   session.commands.each do |cmd|
+    #     puts "Command: #{cmd.command}"
+    #   end
+    def get_session(session_id) = toolbox_api.get_session(sandbox_id, session_id)
+
+    # Gets information about a specific command executed in a session
+    #
+    # @param session_id [String] Unique identifier of the session
+    # @param command_id [String] Unique identifier of the command
+    # @return [DaytonaApiClient::Command] Command information including id, command, and exit_code
+    #
+    # @example
+    #   cmd = sandbox.process.get_session_command(session_id: "my-session", command_id: "cmd-123")
+    #   if cmd.exit_code == 0
+    #     puts "Command #{cmd.command} completed successfully"
+    #   end
+    def get_session_command(session_id:, command_id:)
+      toolbox_api.get_session_command(sandbox_id, session_id, command_id)
+    end
+
+    # Executes a command in the session
+    #
+    # @param session_id [String] Unique identifier of the session to use
+    # @param req [Daytona::SessionExecuteRequest] Command execution request containing command and run_async
+    # @return [Daytona::SessionExecuteResponse] Command execution results containing cmd_id, output, stdout, stderr, and exit_code
+    #
+    # @example
+    #   # Execute commands in sequence, maintaining state
+    #   session_id = "my-session"
+    #
+    #   # Change directory
+    #   req = Daytona::SessionExecuteRequest.new(command: "cd /workspace")
+    #   sandbox.process.execute_session_command(session_id:, req:)
+    #
+    #   # Create a file
+    #   req = Daytona::SessionExecuteRequest.new(command: "echo 'Hello' > test.txt")
+    #   sandbox.process.execute_session_command(session_id:, req:)
+    #
+    #   # Read the file
+    #   req = Daytona::SessionExecuteRequest.new(command: "cat test.txt")
+    #   result = sandbox.process.execute_session_command(session_id:, req:)
+    #   puts "Command stdout: #{result.stdout}"
+    #   puts "Command stderr: #{result.stderr}"
+    def execute_session_command(session_id:, req:) # rubocop:disable Metrics/MethodLength
+      response = toolbox_api.execute_session_command(
+        sandbox_id,
+        session_id,
+        DaytonaApiClient::SessionExecuteRequest.new(command: req.command, run_async: req.run_async)
+      )
+
+      stdout, stderr = demux_log(response.output&.encode(TARGET_ENCODING) || '')
+
+      SessionExecuteResponse.new(
+        cmd_id: response.cmd_id,
+        output: response.output,
+        stdout:,
+        stderr:,
+        exit_code: response.exit_code,
+        # TODO: DaytonaApiClient::SessionExecuteResponse doesn't have additional_properties attribute
+        additional_properties: {}
+      )
+    end
+
+    # Get the logs for a command executed in a session
+    #
+    # @param session_id [String] Unique identifier of the session
+    # @param command_id [String] Unique identifier of the command
+    # @return [Daytona::SessionCommandLogsResponse] Command logs including output, stdout, and stderr
+    #
+    # @example
+    #   logs = sandbox.process.get_session_command_logs(session_id: "my-session", command_id: "cmd-123")
+    #   puts "Command stdout: #{logs.stdout}"
+    #   puts "Command stderr: #{logs.stderr}"
+    def get_session_command_logs(session_id:, command_id:)
+      parse_session_command_logs(
+        toolbox_api.get_session_command_logs(
+          sandbox_id,
+          session_id,
+          command_id
+        )
+      )
+    end
+
+    # Lists all sessions in the Sandbox
+    #
+    # @return [Array<DaytonaApiClient::Session>] List of all sessions in the Sandbox
+    #
+    # @example
+    #   sessions = sandbox.process.list_sessions
+    #   sessions.each do |session|
+    #     puts "Session #{session.session_id}:"
+    #     puts "  Commands: #{session.commands.length}"
+    #   end
+    def list_sessions = toolbox_api.list_sessions(sandbox_id)
+
+    # Terminates and removes a session from the Sandbox, cleaning up any resources associated with it
+    #
+    # @param session_id [String] Unique identifier of the session to delete
+    #
+    # @example
+    #   # Create and use a session
+    #   sandbox.process.create_session("temp-session")
+    #   # ... use the session ...
+    #
+    #   # Clean up when done
+    #   sandbox.process.delete_session("temp-session")
+    def delete_session(session_id) = toolbox_api.delete_session(sandbox_id, session_id)
+
+    private
+
+    # Parse the output of a command to extract ExecutionArtifacts
+    #
+    # @param lines [Array<String>] A list of lines of output from a command
+    # @return [Daytona::ExecutionArtifacts] The artifacts from the command execution
+    def parse_output(lines)
+      artifacts = ExecutionArtifacts.new('', [])
+
+      lines.each do |line|
+        if line.start_with?(ARTIFACT_PREFIX)
+          parse_json_line(line:, artifacts:)
+        else
+          artifacts.stdout += "#{line}\n"
+        end
+      end
+
+      artifacts
+    end
+
+    # Parse a JSON line to extract artifacts
+    #
+    # @param line [String] The line to parse
+    # @param artifacts [Daytona::ExecutionArtifacts] The artifacts to add to
+    # @return [void]
+    def parse_json_line(line:, artifacts:)
+      # TODO: implement after charts are introduced
+      raise NotImplementedError
+      # Remove the prefix and parse JSON
+      # json_str = line.sub('dtn_artifact_k39fd2:', '').strip
+      # data = JSON.parse(json_str)
+      # data_type = data.delete('type')
+
+      # Check if this is chart data
+      # return unless data_type == 'chart'
+
+      # chart_data = data['value'] || {}
+      # For now, we'll skip chart parsing as it requires additional chart classes
+      # artifacts.charts.append(parse_chart(**chart_data))
+    end
+
+    # Demultiplex combined stdout/stderr log data
+    #
+    # @param data [String] Combined log string with STDOUT_PREFIX and STDERR_PREFIX markers
+    # @return [Array<String>] Tuple of (stdout_string, stderr_string)
+    def demux_log(data) # rubocop:disable Metrics/AbcSize, Metrics/MethodLength, Metrics/CyclomaticComplexity, Metrics/PerceivedComplexity
+      out_buf = ''
+      err_buf = ''
+      state = '' # none, stdout, stderr
+
+      until data.empty?
+        # Find the nearest marker (stdout or stderr)
+        si = data.index(STDOUT_PREFIX)
+        ei = data.index(STDERR_PREFIX)
+
+        # Pick the closest marker index and type
+        next_idx = -1
+        next_marker = ''
+        if si && (ei.nil? || si < ei)
+          next_idx = si
+          next_marker = 'stdout'
+        elsif ei
+          next_idx = ei
+          next_marker = 'stderr'
+        end
+
+        if next_idx == -1
+          # No more markers → dump remainder into current state
+          if state == 'stdout'
+            out_buf += data
+          elsif state == 'stderr'
+            err_buf += data
+          end
+          break
+        end
+
+        # Write everything before the marker into current state
+        if state == 'stdout'
+          out_buf += data[0...next_idx]
+        elsif state == 'stderr'
+          err_buf += data[0...next_idx]
+        end
+
+        # Advance past marker and switch state
+        if next_marker == 'stdout'
+          data = data[(next_idx + STDOUT_PREFIX.length)..]
+          state = 'stdout'
+        else
+          data = data[(next_idx + STDERR_PREFIX.length)..]
+          state = 'stderr'
+        end
+      end
+
+      [out_buf, err_buf]
+    end
+
+    # Parse combined stdout/stderr output into separate streams
+    #
+    # @param data [String] Combined log string with STDOUT_PREFIX and STDERR_PREFIX markers
+    # @return [SessionCommandLogsResponse] Response with separated stdout and stderr
+    def parse_session_command_logs(data)
+      stdout_bytes, stderr_bytes = demux_log(data)
+
+      # For backwards compatibility, output field contains the original combined data
+      output_str = data
+
+      SessionCommandLogsResponse.new(
+        output: output_str,
+        stdout: stdout_bytes,
+        stderr: stderr_bytes
+      )
+    end
+
+    ARTIFACT_PREFIX = 'dtn_artifact_k39fd2:'
+    private_constant :ARTIFACT_PREFIX
+
+    STDOUT_PREFIX = "\x01\x01\x01"
+    private_constant :STDOUT_PREFIX
+
+    STDERR_PREFIX = "\x02\x02\x02"
+    private_constant :STDERR_PREFIX
+
+    TARGET_ENCODING = 'utf-8'
+    private_constant :TARGET_ENCODING
+  end
+end

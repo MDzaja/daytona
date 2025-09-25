@@ -7,6 +7,7 @@ require 'daytona_api_client'
 require_relative 'sdk/version'
 require_relative 'config'
 require_relative 'common/code_language'
+require_relative 'common/process'
 require_relative 'code_toolbox/sandbox_python_code_toolbox'
 require_relative 'code_toolbox/sandbox_ts_code_toolbox'
 require_relative 'daytona'
@@ -14,6 +15,7 @@ require_relative 'lsp_server'
 require_relative 'sandbox'
 require_relative 'volume'
 require_relative 'volume_service'
+require_relative 'process'
 
 module Daytona
   module Sdk

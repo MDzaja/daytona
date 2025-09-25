@@ -103,7 +103,9 @@ module Daytona
     # @return [DaytonaApiClient::ToolboxApi]
     attr_reader :toolbox_api
 
-    # @params sandbox_dto [DaytonaApiClient::Sandbox]
+    # @return [Daytona::Process]
+    attr_reader :process
+
     # @params code_toolbox [Daytona::SandboxPythonCodeToolbox, Daytona::SandboxTsCodeToolbox]
     # @params config [Daytona::Config]
     # @params sandbox_api [DaytonaApiClient::SandboxApi]
@@ -115,6 +117,12 @@ module Daytona
       @config = config
       @sandbox_api = sandbox_api
       @toolbox_api = toolbox_api
+      @process = Process.new(
+        sandbox_id: id,
+        code_toolbox:,
+        toolbox_api:,
+        get_preview_link: proc { |port| preview_url(port) }
+      )
     end
 
     # Archives the sandbox, making it inactive and preserving its state. When sandboxes are
