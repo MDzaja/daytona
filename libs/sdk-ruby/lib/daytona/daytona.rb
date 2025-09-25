@@ -91,7 +91,8 @@ module Daytona
             volumes: params[:volumes],
             build_info: params[:build_info]
           )
-        )
+        ),
+        code_toolbox: code_toolbox_from_language(params[:language]&.to_sym)
       )
     end
 
@@ -105,7 +106,10 @@ module Daytona
     #
     # @param id [String]
     # @return [Daytona::Sandbox]
-    def get(id) = to_sandbox(sandbox_dto: sandbox_api.get_sandbox(id))
+    def get(id)
+      sandbox_dto = sandbox_api.get_sandbox(id)
+      to_sandbox(sandbox_dto:, code_toolbox: code_toolbox_from_labels(sandbox_dto.labels))
+    end
 
     # Finds a Sandbox by its ID or labels.
     #
@@ -126,10 +130,10 @@ module Daytona
     #
     # @param labels [Hash<String, String>]
     # @return [Array<Daytona::Sandbox>]
-    def list(labels)
+    def list(labels = {})
       sandbox_api
         .list_sandboxes(labels: JSON.dump(labels))
-        .map { |sandbox_dto| to_sandbox(sandbox_dto:) }
+        .map { |sandbox_dto| to_sandbox(sandbox_dto:, code_toolbox: code_toolbox_from_labels(sandbox_dto.labels)) }
     end
 
     # Starts a Sandbox and waits for it to be ready.
@@ -180,8 +184,33 @@ module Daytona
     end
 
     # @param sandbox_dto [DaytonaApiClient::Sandbox]
+    # @param code_toolbox [Daytona::SandboxPythonCodeToolbox, Daytona::SandboxTsCodeToolbox]
     # @return [Daytona::Sandbox]
-    def to_sandbox(sandbox_dto:) = Sandbox.new(sandbox_dto:, config:, sandbox_api:, toolbox_api:)
+    def to_sandbox(sandbox_dto:, code_toolbox:)
+      Sandbox.new(sandbox_dto:, config:, sandbox_api:, toolbox_api:, code_toolbox:)
+    end
+
+    # Converts a language to a code toolbox
+    #
+    # @param language [Symbol]
+    # @return [Daytona::CodeToolbox]
+    # @raise [Daytona::Sdk::Error] If the language is not supported
+    def code_toolbox_from_language(language)
+      case language
+      when CodeLanguage::PYTHON, nil
+        SandboxPythonCodeToolbox.new
+      when SandboxTsCodeToolbox, CodeLanguage::TYPESCRIPT
+        SandboxTsCodeToolbox.new
+      else
+        raise Sdk::Error, "Unsupported language: #{language}"
+      end
+    end
+
+    # Get code toolbox from Sandbox labels
+    #
+    # @param labels [Hash<String, String>]
+    # @return [Daytona::CodeToolbox]
+    def code_toolbox_from_labels(labels) = code_toolbox_from_language(labels[LABEL_CODE_TOOLBOX_LANGUAGE]&.to_sym)
 
     SOURCE_RUBY = 'ruby-sdk'
     private_constant :SOURCE_RUBY

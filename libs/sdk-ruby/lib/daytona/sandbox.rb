@@ -91,6 +91,9 @@ module Daytona
     # @return [String] The version of the daemon running in the sandbox
     attr_reader :daemon_version
 
+    # @return [Daytona::SandboxPythonCodeToolbox, Daytona::SandboxTsCodeToolbox]
+    attr_reader :code_toolbox
+
     # @return [Daytona::Config]
     attr_reader :config
 
@@ -101,11 +104,14 @@ module Daytona
     attr_reader :toolbox_api
 
     # @params sandbox_dto [DaytonaApiClient::Sandbox]
+    # @params code_toolbox [Daytona::SandboxPythonCodeToolbox, Daytona::SandboxTsCodeToolbox]
     # @params config [Daytona::Config]
     # @params sandbox_api [DaytonaApiClient::SandboxApi]
+    # @params sandbox_dto [DaytonaApiClient::Sandbox]
     # @params toolbox_api [DaytonaApiClient::ToolboxApi]
-    def initialize(sandbox_dto:, config:, sandbox_api:, toolbox_api:)
+    def initialize(code_toolbox:, sandbox_dto:, config:, sandbox_api:, toolbox_api:) # rubocop:disable Metrics/MethodLength
       process_response(sandbox_dto)
+      @code_toolbox = code_toolbox
       @config = config
       @sandbox_api = sandbox_api
       @toolbox_api = toolbox_api
