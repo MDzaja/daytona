@@ -157,8 +157,6 @@ module Daytona
     # @return [Integer]
     # @raise [Daytona:Sdk::Error]
     def auto_delete_interval=(interval)
-      raise Sdk::Error, 'Auto-delete interval must be a non-negative integer' if interval.negative?
-
       sandbox_api.set_auto_delete_interval(id, interval)
       @auto_delete_interval = interval
     end
@@ -308,6 +306,8 @@ module Daytona
       @created_at = sandbox_dto.created_at
       @updated_at = sandbox_dto.updated_at
       @daemon_version = sandbox_dto.daemon_version
+      @network_block_all = sandbox_dto.network_block_all
+      @network_allow_list = sandbox_dto.network_allow_list
     end
 
     # Monitors block not to exceed max execution time.
