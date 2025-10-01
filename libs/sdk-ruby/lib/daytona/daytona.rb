@@ -32,68 +32,17 @@ module Daytona
 
     # Creates a sandbox with the specified parameters
     #
-    # @param params [Hash<Symbol, Object>] Sandbox creation parameters
-    # @option params [String] :snapshot The ID or name of the snapshot used for the sandbox
-    # @option params [String] :user The user associated with the project
-    # @option params [Hash<String, String>] :env Environment variables for the sandbox
-    # @option params [Hash<String, String>] :labels Labels for the sandbox
-    # @option params [Boolean] :public Whether the sandbox http preview is publicly accessible
-    # @option params [String] :target The target (region) where the sandbox will be created
-    # @option params [Integer] :cpu CPU cores allocated to the sandbox
-    # @option params [Integer] :gpu GPU units allocated to the sandbox
-    # @option params [Integer] :memory Memory allocated to the sandbox in GB
-    # @option params [Integer] :disk Disk space allocated to the sandbox in GB
-    # @option params [Integer] :auto_stop_interval Auto-stop interval in minutes (0 means disabled)
-    # @option params [Integer] :auto_archive_interval Auto-archive interval in minutes (0 means the maximum interval will be used)
-    # @option params [Integer] :auto_delete_interval Auto-delete interval in minutes (negative value means disabled, 0 means delete immediately upon stopping)
-    # @option params [Array<DaytonaApiClient::SandboxVolume>] :volumes Array of volumes to attach to the sandbox
-    # @option params [Boolean] :network_block_all Whether to block all network access for the sandbox
-    # @option params [String] :network_allow_list Comma-separated list of allowed CIDR network addresses for the sandbox
-    # @option params [DaytonaApiClient::CreateBuildInfo] :build_info Build information for the sandbox
+    # @param params [Daytona::CreateSandboxFromSnapshotParams, Daytona::CreateSandboxFromImageParams, Nil] Sandbox creation parameters
     # @return [Daytona::Sandbox] The created sandbox
     # @raise [Daytona::Sdk::Error] If auto_stop_interval or auto_archive_interval is negative
-    def create(params = {}) # rubocop:disable Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/MethodLength, Metrics/PerceivedComplexity
-      labels = params.fetch(:labels, {})
-      labels[LABEL_CODE_TOOLBOX_LANGUAGE] = params[:language] if params[:language]
-
-      raise Sdk::Error, 'auto_stop_interval must be a non-negative integer' if params[:auto_stop_interval]&.negative?
-
-      if params[:auto_archive_interval]&.negative?
-        raise Sdk::Error, 'auto_archive_interval must be a non-negative integer'
+    def create(params = nil)
+      if params.nil? 
+        params = CreateSandboxFromSnapshotParams.new(language: CodeLanguage::PYTHON)
+      elsif params.language.nil?
+        params.language = CodeLanguage::PYTHON
       end
 
-      if params[:ephemeral] && params[:auto_delete_interval] && !params[:auto_delete_interval].zero?
-        api_client.config.logger.warn(
-          'ephemeral and autoDeleteInterval cannot be used together. If ephemeral is true, autoDeleteInterval will be \
-          ignored and set to 0.'
-        )
-        params[:auto_delete_interval] = 0
-      end
-
-      to_sandbox(
-        sandbox_dto: sandbox_api.create_sandbox(
-          DaytonaApiClient::CreateSandbox.new(
-            snapshot: params[:snapshot],
-            user: params[:user],
-            env: params.fetch(:env, {}),
-            labels: labels,
-            public: params[:public],
-            network_block_all: params[:network_block_all],
-            network_allow_list: params[:network_allow_list],
-            target: params.fetch(:target, config.target),
-            cpu: params[:cpu],
-            gpu: params[:gpu],
-            memory: params[:memory],
-            disk: params[:disk],
-            auto_stop_interval: params[:auto_stop_interval],
-            auto_archive_interval: params[:auto_archive_interval],
-            auto_delete_interval: params[:auto_delete_interval],
-            volumes: params[:volumes],
-            build_info: params[:build_info]
-          )
-        ),
-        code_toolbox: code_toolbox_from_language(params[:language]&.to_sym)
-      )
+      _create(params)
     end
 
     # Deletes a Sandbox.
@@ -151,6 +100,73 @@ module Daytona
     def stop(sandbox, timeout = Sandbox::DEFAULT_TIMEOUT) = sandbox.stop(timeout)
 
     private
+
+    # Creates a sandbox with the specified parameters
+    #
+    # @param params [Daytona::CreateSandboxFromSnapshotParams, Daytona::CreateSandboxFromImageParams] Sandbox creation parameters
+    # @param timeout [Numeric] Maximum wait time in seconds (defaults to 60 s).
+    # @return [Daytona::Sandbox] The created sandbox
+    # @raise [Daytona::Sdk::Error] If auto_stop_interval or auto_archive_interval is negative
+    # TODO: add on_snapshot_create_logs proc
+    def _create(params, timeout: 60) # rubocop:disable Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/MethodLength, Metrics/PerceivedComplexity
+      if timeout < 0
+        raise Sdk::Error, 'Timeout must be a non-negative number'
+      end
+      start_time = Time.now
+
+      raise Sdk::Error, 'auto_stop_interval must be a non-negative integer' if params.auto_stop_interval&.negative?
+      
+      if params.auto_archive_interval&.negative?
+        raise Sdk::Error, 'auto_archive_interval must be a non-negative integer'
+      end
+
+      create_sandbox = DaytonaApiClient::CreateSandbox.new(
+        user: params.os_user,
+        env: params.env_vars || {},
+        labels: params.labels,
+        public: params.public,
+        target: config.target,
+        auto_stop_interval: params.auto_stop_interval,
+        auto_archive_interval: params.auto_archive_interval,
+        auto_delete_interval: params.auto_delete_interval,
+        volumes: params.volumes,
+        network_block_all: params.network_block_all,
+        network_allow_list: params.network_allow_list,
+        snapshot: params.snapshot,
+      )
+
+      if params.respond_to?(:image) && params.image.is_a?(String)
+        create_sandbox.build_info = DaytonaApiClient::CreateBuildInfo.new(
+          dockerfile_content: Image.base(params.image).dockerfile
+        )
+      elsif params.respond_to?(:image) && params.image.is_a?(Daytona::Image)
+        create_sandbox.build_info = DaytonaApiClient::CreateBuildInfo.new(
+          context_hashes: [], # TODO: SnapshotService.process_image_context(object_storage_api, params.image)
+          dockerfile_content: params.image.dockerfile
+        )
+      end
+
+      if params.respond_to?(:resources)
+        create_sandbox.cpu = params.resources&.cpu
+        create_sandbox.memory = params.resources&.memory
+        create_sandbox.disk = params.resources&.disk
+        create_sandbox.gpu = params.resources&.gpu
+      end
+
+      response = sandbox_api.create_sandbox(create_sandbox)
+
+      if response.state == DaytonaApiClient::SandboxState::PENDING_BUILD
+        # TODO: Wait for the Sandbox to be built and stream logs
+      end
+
+      sandbox = to_sandbox(sandbox_dto: response, code_toolbox: code_toolbox_from_labels(response.labels))
+
+      if sandbox.state != DaytonaApiClient::SandboxState::STARTED
+        sandbox.wait_for_sandbox_start([0.001, timeout - (Time.now - start_time)].max)
+      end
+
+      sandbox
+    end
 
     # @return [void]
     # @raise [Daytona::Sdk::Error]
