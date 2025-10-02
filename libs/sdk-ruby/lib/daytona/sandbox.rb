@@ -109,6 +109,9 @@ module Daytona
     # @return [Daytona::FileSystem]
     attr_reader :fs
 
+    # @return [Daytona::Git]
+    attr_reader :git
+
     # @params code_toolbox [Daytona::SandboxPythonCodeToolbox, Daytona::SandboxTsCodeToolbox]
     # @params config [Daytona::Config]
     # @params sandbox_api [DaytonaApiClient::SandboxApi]
@@ -127,6 +130,7 @@ module Daytona
         get_preview_link: proc { |port| preview_url(port) }
       )
       @fs = FileSystem.new(sandbox_id: id, toolbox_api:)
+      @git = Git.new(sandbox_id: id, toolbox_api:)
     end
 
     # Archives the sandbox, making it inactive and preserving its state. When sandboxes are
@@ -255,7 +259,7 @@ module Daytona
     # The LSP server provides language-specific features like code completion,
     # diagnostics, and more.
     #
-    # @param language_id [Symbol] The language server type (e.g., Daytona::LspServer::Language.PYTHON)
+    # @param language_id [Symbol] The language server type (e.g., Daytona::LspServer::Language::PYTHON)
     # @param path_to_project [String] Path to the project root directory. Relative paths are resolved
     #                      based on the sandbox working directory.
     # @return [Daytona::LspServer]
@@ -276,7 +280,7 @@ module Daytona
     # @param timeout [Numeric] Maximum wait time in seconds (defaults to 60 s).
     # @return [void]
     def wait_for_sandbox_start(timeout = DEFAULT_TIMEOUT)
-      wait_for_states(operation: OPERATION_START, target_states: [DaytonaApiClient::SandboxState::STARTED], timeout:)
+      wait_for_states(operation: OPERATION_START, target_states: [DaytonaApiClient::SandboxState::STARTED])
     end
 
     private

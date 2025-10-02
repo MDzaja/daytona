@@ -132,14 +132,17 @@ module Daytona
         volumes: params.volumes,
         network_block_all: params.network_block_all,
         network_allow_list: params.network_allow_list,
-        snapshot: params.snapshot,
       )
+
+      if params.respond_to?(:snapshot)
+        create_sandbox.snapshot = params.snapshot
+      end
 
       if params.respond_to?(:image) && params.image.is_a?(String)
         create_sandbox.build_info = DaytonaApiClient::CreateBuildInfo.new(
           dockerfile_content: Image.base(params.image).dockerfile
         )
-      elsif params.respond_to?(:image) && params.image.is_a?(Daytona::Image)
+      elsif params.respond_to?(:image) && params.image.is_a?(Image)
         create_sandbox.build_info = DaytonaApiClient::CreateBuildInfo.new(
           context_hashes: [], # TODO: SnapshotService.process_image_context(object_storage_api, params.image)
           dockerfile_content: params.image.dockerfile
