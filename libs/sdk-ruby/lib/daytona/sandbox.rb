@@ -106,6 +106,9 @@ module Daytona
     # @return [Daytona::Process]
     attr_reader :process
 
+    # @return [Daytona::FileSystem]
+    attr_reader :fs
+
     # @params code_toolbox [Daytona::SandboxPythonCodeToolbox, Daytona::SandboxTsCodeToolbox]
     # @params config [Daytona::Config]
     # @params sandbox_api [DaytonaApiClient::SandboxApi]
@@ -123,6 +126,7 @@ module Daytona
         toolbox_api:,
         get_preview_link: proc { |port| preview_url(port) }
       )
+      @fs = FileSystem.new(sandbox_id: id, toolbox_api:)
     end
 
     # Archives the sandbox, making it inactive and preserving its state. When sandboxes are
