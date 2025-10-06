@@ -20,6 +20,15 @@ module Daytona
     # @return [Daytona::VolumeService]
     attr_reader :volume
 
+    # @return [DaytonaApiClient::ObjectStorageApi]
+    attr_reader :object_storage_api
+
+    # @return [DaytonaApiClient::SnapshotsApi]
+    attr_reader :snapshots_api
+
+    # @return [Daytona::SnapshotService]
+    attr_reader :snapshot
+
     # @param config [Daytona::Config] Configuration options. Defaults to Daytona::Config.new
     def initialize(config = Config.new)
       @config = config
@@ -28,6 +37,9 @@ module Daytona
       @sandbox_api = DaytonaApiClient::SandboxApi.new(api_client)
       @toolbox_api = DaytonaApiClient::ToolboxApi.new(api_client)
       @volume = VolumeService.new(DaytonaApiClient::VolumesApi.new(api_client))
+      @object_storage_api = DaytonaApiClient::ObjectStorageApi.new(api_client)
+      @snapshots_api = DaytonaApiClient::SnapshotsApi.new(api_client)
+      @snapshot = SnapshotService.new(snapshots_api:, object_storage_api:)
     end
 
     # Creates a sandbox with the specified parameters
@@ -36,7 +48,7 @@ module Daytona
     # @return [Daytona::Sandbox] The created sandbox
     # @raise [Daytona::Sdk::Error] If auto_stop_interval or auto_archive_interval is negative
     def create(params = nil)
-      if params.nil? 
+      if params.nil?
         params = CreateSandboxFromSnapshotParams.new(language: CodeLanguage::PYTHON)
       elsif params.language.nil?
         params.language = CodeLanguage::PYTHON
@@ -115,7 +127,7 @@ module Daytona
       start_time = Time.now
 
       raise Sdk::Error, 'auto_stop_interval must be a non-negative integer' if params.auto_stop_interval&.negative?
-      
+
       if params.auto_archive_interval&.negative?
         raise Sdk::Error, 'auto_archive_interval must be a non-negative integer'
       end
@@ -144,7 +156,7 @@ module Daytona
         )
       elsif params.respond_to?(:image) && params.image.is_a?(Image)
         create_sandbox.build_info = DaytonaApiClient::CreateBuildInfo.new(
-          context_hashes: [], # TODO: SnapshotService.process_image_context(object_storage_api, params.image)
+          context_hashes: SnapshotService.process_image_context(object_storage_api, params.image),
           dockerfile_content: params.image.dockerfile
         )
       end

@@ -192,7 +192,7 @@ module Daytona
 
     # @return [void]
     def delete
-      sandbox_api.delete_sandbox(id, true)
+      sandbox_api.delete_sandbox(id)
       refresh
     end
 
@@ -276,7 +276,7 @@ module Daytona
 
     # Waits for the Sandbox to reach the 'started' state. Polls the Sandbox status until it
     # reaches the 'started' state or encounters an error.
-    # 
+    #
     # @param timeout [Numeric] Maximum wait time in seconds (defaults to 60 s).
     # @return [void]
     def wait_for_sandbox_start(timeout = DEFAULT_TIMEOUT)

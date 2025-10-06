@@ -367,34 +367,14 @@ module Daytona
     # @param python_version [String, nil] The Python version to process
     # @param allow_micro_granularity [Boolean] Whether to allow micro-level granularity
     # @return [String] The processed Python version
-    def self.process_python_version(python_version, allow_micro_granularity: true)
-      if python_version.nil?
-        # If Python version is unspecified, match the local version, up to the minor component
-        python_version = "#{RUBY_VERSION.split('.')[0]}.#{RUBY_VERSION.split('.')[1]}"
-        series_version = python_version
-      elsif !python_version.match?(/^3(?:\.\d{1,2}){1,2}(rc\d*)?$/)
-        raise Sdk::Error, "Invalid Python version: #{python_version.inspect}"
-      else
-        components = python_version.split('.')
-        if components.length == 3 && !allow_micro_granularity
-          raise Sdk::Error, "Python version must be specified as 'major.minor' for this interface; micro-level specification (#{python_version.inspect}) is not valid."
-        end
-        series_version = "#{components[0]}.#{components[1]}"
+    def self.process_python_version(python_version = nil)
+      python_version = python_version || SUPPORTED_PYTHON_SERIES.last
+
+      if !SUPPORTED_PYTHON_SERIES.include?(python_version)
+        raise Sdk::Error, "Unsupported Python version: #{python_version}"
       end
 
-      unless SUPPORTED_PYTHON_SERIES.include?(series_version)
-        raise Sdk::Error, "Unsupported Python version: #{python_version.inspect}. Daytona supports the following series: #{SUPPORTED_PYTHON_SERIES.inspect}."
-      end
-
-      # If the python version is specified as a micro version, return it as is
-      components = python_version.split('.')
-      return python_version if components.length > 2
-
-      # If the python version is specified as a series, return the latest micro version
-      series_to_micro_version = LATEST_PYTHON_MICRO_VERSIONS.map { |v| v.split('.', 2) }.to_h
-      python_series_requested = "#{components[0]}.#{components[1]}"
-      micro_version = series_to_micro_version[python_series_requested]
-      "#{python_series_requested}.#{micro_version}"
+      LATEST_PYTHON_MICRO_VERSIONS.select { |v| v.start_with?(python_version) }.last
     end
 
     # Extracts source files from COPY commands in a Dockerfile
