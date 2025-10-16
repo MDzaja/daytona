@@ -13,16 +13,27 @@ module Daytona
 
     # List all Snapshots.
     #
-    # @return [Array<Daytona::Snapshot>] List of all Snapshots
+    # @param page [Integer, Nil]
+    # @param limit [Integer, Nil]
+    # @return [Daytona::PaginatedResource] Paginated list of all Snapshots
+    # @raise [Daytona::Sdk::Error]
     #
     # @example
     #   daytona = Daytona::Daytona.new
-    #   snapshots = daytona.snapshot.list
-    #   snapshots.each { |snapshot| puts "#{snapshot.name} (#{snapshot.image_name})" }
-    def list
-      response = snapshots_api.get_all_snapshots(limit: SNAPSHOTS_FETCH_LIMIT)
-      response = snapshots_api.get_all_snapshots(limit: response.total) if response.total > SNAPSHOTS_FETCH_LIMIT
-      response.items.map { |snapshot_dto| Snapshot.from_dto(snapshot_dto) }
+    #   response = daytona.snapshot.list(page: 1, limit: 10)
+    #   snapshots.items.each { |snapshot| puts "#{snapshot.name} (#{snapshot.image_name})" }
+    def list(page: nil, limit: nil)
+      raise Sdk::Error, 'page must be positive integer' if page && page < 1
+
+      raise Sdk::Error, 'limit must be positive integer' if limit && limit < 1
+
+      response = snapshots_api.get_all_snapshots(page:, limit:)
+      PaginatedResource.new(
+        total: response.total,
+        page: response.page,
+        total_pages: response.total_pages,
+        items: response.items.map { |snapshot_dto| Snapshot.from_dto(snapshot_dto) }
+      )
     end
 
     # Delete a Snapshot.

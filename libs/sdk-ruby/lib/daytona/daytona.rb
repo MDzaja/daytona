@@ -90,11 +90,25 @@ module Daytona
     # Lists Sandboxes filtered by labels.
     #
     # @param labels [Hash<String, String>]
-    # @return [Array<Daytona::Sandbox>]
-    def list(labels = {})
-      sandbox_api
-        .list_sandboxes(labels: JSON.dump(labels))
-        .map { |sandbox_dto| to_sandbox(sandbox_dto:, code_toolbox: code_toolbox_from_labels(sandbox_dto.labels)) }
+    # @param page [Integer, Nil]
+    # @param limit [Integer, Nil]
+    # @return [Daytona::PaginatedResource]
+    # @raise [Daytona::Sdk::Error]
+    def list(labels = {}, page: nil, limit: nil) # rubocop:disable Metrics/MethodLength
+      raise Sdk::Error, 'page must be positive integer' if page && page < 1
+
+      raise Sdk::Error, 'limit must be positive integer' if limit && limit < 1
+
+      response = sandbox_api.list_sandboxes_paginated(labels: JSON.dump(labels), page:, limit:)
+
+      PaginatedResource.new(
+        total: response.total,
+        page: response.page,
+        total_pages: response.total_pages,
+        items: response
+          .items
+          .map { |sandbox_dto| to_sandbox(sandbox_dto:, code_toolbox: code_toolbox_from_labels(sandbox_dto.labels)) }
+      )
     end
 
     # Starts a Sandbox and waits for it to be ready.
