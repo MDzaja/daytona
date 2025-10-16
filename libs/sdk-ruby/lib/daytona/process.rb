@@ -2,6 +2,7 @@
 
 require 'base64'
 require 'json'
+require 'uri'
 
 module Daytona
   class Process # rubocop:disable Metrics/ClassLength
@@ -201,7 +202,44 @@ module Daytona
       )
     end
 
-    # Lists all sessions in the Sandbox
+    # Asynchronously retrieves and processes the logs for a command executed in a session as they become available
+    #
+    # @param session_id [String] Unique identifier of the session
+    # @param command_id [String] Unique identifier of the command
+    # @param on_stdout [Proc] Callback function to handle stdout log chunks as they arrive
+    # @param on_stderr [Proc] Callback function to handle stderr log chunks as they arrive
+    #
+    # @example
+    #   sandbox.process.get_session_command_logs_async(
+    #     session_id: "my-session",
+    #     command_id: "cmd-123",
+    #     on_stdout: ->(log) { puts "[STDOUT]: #{log}" },
+    #     on_stderr: ->(log) { puts "[STDERR]: #{log}" }
+    #   )
+    def get_session_command_logs_async(session_id:, command_id:, on_stdout:, on_stderr:)
+      preview_link = get_preview_link.call(WS_PORT)
+      url = URI.parse(preview_link.url)
+      url.scheme = url.scheme == 'https' ? 'wss' : 'ws'
+      url.path = "/process/session/#{session_id}/command/#{command_id}/logs"
+      url.query = 'follow=true'
+
+      WebSocket::Client::Simple.connect(
+        url.to_s,
+        headers: toolbox_api.api_client.default_headers.dup.merge(
+          'X-Daytona-Preview-Token' => preview_link.token,
+          'Content-Type' => 'text/plain',
+          'Accept' => 'text/plain'
+        )
+      ) do |ws|
+        ws.on(:message) do |message|
+          stdout, stderr = Util.demux(message.data.to_s)
+
+          on_stdout.call(stdout) unless stdout.empty?
+          on_stderr.call(stderr) unless stderr.empty?
+        end
+      end
+    end
+
     #
     # @return [Array<DaytonaApiClient::Session>] List of all sessions in the Sandbox
     #
@@ -350,5 +388,8 @@ module Daytona
 
     TARGET_ENCODING = 'utf-8'
     private_constant :TARGET_ENCODING
+
+    WS_PORT = 2280
+    private_constant :WS_PORT
   end
 end

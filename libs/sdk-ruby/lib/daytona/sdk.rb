@@ -3,6 +3,7 @@
 require 'dotenv'
 Dotenv.load('.env.local', '.env')
 require 'daytona_api_client'
+require 'websocket-client-simple'
 
 require_relative 'sdk/version'
 require_relative 'config'
@@ -23,6 +24,7 @@ require_relative 'lsp_server'
 require_relative 'object_storage'
 require_relative 'sandbox'
 require_relative 'snapshot_service'
+require_relative 'util'
 require_relative 'volume'
 require_relative 'volume_service'
 require_relative 'process'

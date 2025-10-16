@@ -13,5 +13,8 @@ Layout/LineLength:
 Style/Documentation:
   Enabled: false
 
+Style/AccessorGrouping:
+  EnforcedStyle: separated
+
 RSpec/ExampleLength:
   Max: 10
