@@ -37,7 +37,7 @@ response = sandbox.process.exec(command: 'python --version && pip list')
 puts "Python environment: #{response.result}"
 
 # Verify the file was added to the image
-response = sandbox.process.exec('cat workspace/file_example.txt')
+response = sandbox.process.exec(command: 'cat file_example.txt')
 puts "File content: #{response.result}"
 
 # Create sandbox with the dynamic image

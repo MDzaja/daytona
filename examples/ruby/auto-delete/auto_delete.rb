@@ -18,7 +18,7 @@ puts "Auto delete interval: #{first_sandbox.auto_delete_interval}"
 first_sandbox.auto_delete_interval = -1
 puts "Auto delete interval: #{first_sandbox.auto_delete_interval}"
 
-# Auto delete after the Sandbox has been stopped for 1 hour
+# Auto delete after the Sandbox has been stopped for 1 day
 second_sandbox = daytona.create(Daytona::CreateSandboxFromSnapshotParams.new(auto_delete_interval: 24 * 60))
 puts "Auto delete interval: #{second_sandbox.auto_delete_interval}"
 

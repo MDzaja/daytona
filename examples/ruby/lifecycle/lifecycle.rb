@@ -29,10 +29,10 @@ else
   puts response.result
 end
 
-sandboxes = daytona.list
-puts "Total sandboxes count: #{sandboxes.length}"
+result = daytona.list
+puts "Total sandboxes count: #{result.total.to_i}"
 
-puts "Printing sandboxes[0] -> id: #{sandboxes.first.id} state: #{sandboxes.first.state}"
+puts "Printing sandboxes[0] -> id: #{sandboxes.items.first.id} state: #{sandboxes.items.first.state}"
 
 puts 'Removing sandbox'
 daytona.delete(sandbox)
