@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'logger'
+
 require 'dotenv'
 Dotenv.load('.env.local', '.env')
 require 'daytona_api_client'
@@ -33,5 +35,7 @@ require_relative 'process'
 module Daytona
   module Sdk
     class Error < StandardError; end
+
+    def self.logger = @logger ||= Logger.new($stdout, level: Logger::INFO)
   end
 end
