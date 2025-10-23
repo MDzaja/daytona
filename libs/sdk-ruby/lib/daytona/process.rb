@@ -264,6 +264,137 @@ module Daytona
     #   sandbox.process.delete_session("temp-session")
     def delete_session(session_id) = toolbox_api.delete_session(sandbox_id, session_id)
 
+    # Creates a new PTY (pseudo-terminal) session in the Sandbox.
+    #
+    # Creates an interactive terminal session that can execute commands and handle user input.
+    # The PTY session behaves like a real terminal, supporting features like command history.
+    #
+    # @param id [String] Unique identifier for the PTY session. Must be unique within the Sandbox.
+    # @param cwd [String, nil] Working directory for the PTY session. Defaults to the sandbox's working directory.
+    # @param envs [Hash<String, String>, nil] Environment variables to set in the PTY session. These will be merged with
+    #                                        the Sandbox's default environment variables.
+    # @param pty_size [PtySize, nil] Terminal size configuration. Defaults to 80x24 if not specified.
+    # @return [PtyHandle] Handle for managing the created PTY session. Use this to send input,
+    #                     receive output, resize the terminal, and manage the session lifecycle.
+    #
+    # @example
+    #   # Create a basic PTY session
+    #   pty_handle = sandbox.process.create_pty_session(id: "my-pty")
+    #
+    #   # Create a PTY session with specific size and environment
+    #   pty_size = Daytona::PtySize.new(rows: 30, cols: 120)
+    #   pty_handle = sandbox.process.create_pty_session(
+    #     id: "my-pty",
+    #     cwd: "/workspace",
+    #     envs: {"NODE_ENV" => "development"},
+    #     pty_size: pty_size
+    #   )
+    #
+    #   # Use the PTY session
+    #   pty_handle.wait_for_connection
+    #   pty_handle.send_input("ls -la\n")
+    #   result = pty_handle.wait
+    #   pty_handle.disconnect
+    #
+    # @raise [Daytona::Sdk::Error] If the PTY session creation fails or the session ID is already in use.
+    def create_pty_session(id:, cwd: nil, envs: nil, pty_size: nil)
+      response = toolbox_api.create_pty_session(
+        sandbox_id,
+        DaytonaApiClient::PtyCreateRequest.new(
+          id:,
+          cwd:,
+          envs:,
+          cols: pty_size&.cols,
+          rows: pty_size&.rows,
+          lazy_start: true
+        )
+      )
+
+      connect_pty_session(response.session_id)
+    end
+
+    # Connects to an existing PTY session in the Sandbox.
+    #
+    # Establishes a WebSocket connection to an existing PTY session, allowing you to
+    # interact with a previously created terminal session.
+    #
+    # @param session_id [String] Unique identifier of the PTY session to connect to.
+    # @return [PtyHandle] Handle for managing the connected PTY session.
+    #
+    # @example
+    #   # Connect to an existing PTY session
+    #   pty_handle = sandbox.process.connect_pty_session("my-pty-session")
+    #   pty_handle.wait_for_connection
+    #   pty_handle.send_input("echo 'Hello World'\n")
+    #   result = pty_handle.wait
+    #   pty_handle.disconnect
+    #
+    # @raise [Daytona::Sdk::Error] If the PTY session doesn't exist or connection fails.
+    def connect_pty_session(session_id)
+      preview_link = get_preview_link.call(WS_PORT)
+      url = URI.parse(preview_link.url)
+      url.scheme = url.scheme == 'https' ? 'wss' : 'ws'
+      url.path = "/process/pty/#{session_id}/connect"
+
+      PtyHandle.new(
+        WebSocket::Client::Simple.connect(
+          url.to_s,
+          headers: toolbox_api.api_client.default_headers.dup.merge(
+            'X-Daytona-Preview-Token' => preview_link.token
+          )
+        ),
+        session_id:,
+
+        handle_resize: ->(pty_size) { resize_pty_session(session_id, pty_size) },
+        handle_kill: -> { delete_pty_session(session_id) }
+      ).tap(&:wait_for_connection)
+    end
+
+    # Resizes a PTY session to the specified dimensions
+    #
+    # @param session_id [String] Unique identifier of the PTY session
+    # @param pty_size [PtySize] New terminal size
+    # @return [DaytonaApiClient::PtySessionInfo] Updated PTY session information
+    #
+    # @example
+    #   pty_size = Daytona::PtySize.new(rows: 30, cols: 120)
+    #   session_info = sandbox.process.resize_pty_session("my-pty", pty_size)
+    #   puts "PTY resized to #{session_info.cols}x#{session_info.rows}"
+    def resize_pty_session(session_id, pty_size)
+      toolbox_api.resize_pty_session(
+        sandbox_id,
+        session_id,
+        DaytonaApiClient::PtyResizeRequest.new(
+          cols: pty_size.cols,
+          rows: pty_size.rows
+        )
+      )
+    end
+
+    # Deletes a PTY session, terminating the associated process
+    #
+    # @param session_id [String] Unique identifier of the PTY session to delete
+    # @return [void]
+    #
+    # @example
+    #   sandbox.process.delete_pty_session("my-pty")
+    def delete_pty_session(session_id)
+      toolbox_api.delete_pty_session(sandbox_id, session_id)
+    end
+
+    # Lists all PTY sessions in the Sandbox
+    #
+    # @return [Array<DaytonaApiClient::PtySessionInfo>] List of PTY session information
+    #
+    # @example
+    #   sessions = sandbox.process.list_pty_sessions
+    #   sessions.each do |session|
+    #     puts "PTY Session #{session.id}: #{session.cols}x#{session.rows}"
+    #   end
+    def list_pty_sessions
+      toolbox_api.list_pty_sessions(sandbox_id)
+    end
+
     private
 
     # Parse the output of a command to extract ExecutionArtifacts
