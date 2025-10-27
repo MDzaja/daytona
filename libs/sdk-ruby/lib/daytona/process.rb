@@ -395,6 +395,26 @@ module Daytona
       toolbox_api.list_pty_sessions(sandbox_id)
     end
 
+    # Gets detailed information about a specific PTY session
+    #
+    # Retrieves comprehensive information about a PTY session including its current state,
+    # configuration, and metadata.
+    #
+    # @param session_id [String] Unique identifier of the PTY session to retrieve information for
+    # @return [DaytonaApiClient::PtySessionInfo] Detailed information about the PTY session including ID, state,
+    #                                            creation time, working directory, environment variables, and more
+    #
+    # @example
+    #   # Get details about a specific PTY session
+    #   session_info = sandbox.process.get_pty_session_info("my-session")
+    #   puts "Session ID: #{session_info.id}"
+    #   puts "Active: #{session_info.active}"
+    #   puts "Working Directory: #{session_info.cwd}"
+    #   puts "Terminal Size: #{session_info.cols}x#{session_info.rows}"
+    def get_pty_session_info(session_id)
+      toolbox_api.get_pty_session(sandbox_id, session_id)
+    end
+
     private
 
     # Parse the output of a command to extract ExecutionArtifacts
