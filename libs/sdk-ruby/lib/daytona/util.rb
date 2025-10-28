@@ -2,7 +2,7 @@
 
 module Daytona
   module Util
-    def self.demux(line)
+    def self.demux(line) # rubocop:disable Metrics/MethodLength
       stdout = ''.dup
       stderr = ''.dup
 
