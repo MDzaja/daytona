@@ -25,7 +25,7 @@ module Daytona
     # @param files [Array<String>] List of file paths or directories to stage, relative to the repository root.
     # @return [void]
     # @raise [Daytona::Sdk::Error] if adding files fails
-    # 
+    #
     # @example
     #   # Stage a single file
     #   sandbox.git.add("workspace/repo", ["file.txt"])
@@ -38,7 +38,7 @@ module Daytona
     #   ])
     def add(path, files)
       toolbox_api.git_add_files(sandbox_id, DaytonaApiClient::GitAddRequest.new(path:, files:))
-    rescue => e
+    rescue StandardError => e
       raise Sdk::Error, "Failed to add files: #{e.message}"
     end
 
@@ -54,7 +54,7 @@ module Daytona
     #   puts "Branches: #{response.branches}"
     def branches(path)
       toolbox_api.git_list_branches(sandbox_id, path)
-    rescue => e
+    rescue StandardError => e
       raise Sdk::Error, "Failed to list branches: #{e.message}"
     end
 
@@ -96,7 +96,7 @@ module Daytona
     #     path: "workspace/repo-old",
     #     commit_id: "abc123"
     #   )
-    def clone(url:, path:, branch: nil, commit_id: nil, username: nil, password: nil)
+    def clone(url:, path:, branch: nil, commit_id: nil, username: nil, password: nil) # rubocop:disable Metrics/MethodLength, Metrics/ParameterLists
       toolbox_api.git_clone_repository(
         sandbox_id,
         DaytonaApiClient::GitCloneRequest.new(
@@ -108,7 +108,7 @@ module Daytona
           commit_id: commit_id
         )
       )
-    rescue => e
+    rescue StandardError => e
       raise Sdk::Error, "Failed to clone repository: #{e.message}"
     end
 
@@ -141,7 +141,7 @@ module Daytona
         DaytonaApiClient::GitCommitRequest.new(path:, message:, author:, email:, allow_empty:)
       )
       GitCommitResponse.new(sha: response.hash)
-    rescue => e
+    rescue StandardError => e
       raise Sdk::Error, "Failed to commit changes: #{e.message}"
     end
 
@@ -171,7 +171,7 @@ module Daytona
         sandbox_id,
         DaytonaApiClient::GitRepoRequest.new(path:, username:, password:)
       )
-    rescue => e
+    rescue StandardError => e
       raise Sdk::Error, "Failed to push changes: #{e.message}"
     end
 
@@ -201,7 +201,7 @@ module Daytona
         sandbox_id,
         DaytonaApiClient::GitRepoRequest.new(path:, username:, password:)
       )
-    rescue => e
+    rescue StandardError => e
       raise Sdk::Error, "Failed to pull changes: #{e.message}"
     end
 
@@ -219,7 +219,7 @@ module Daytona
     #   puts "Commits behind: #{status.behind}"
     def status(path)
       toolbox_api.git_get_status(sandbox_id, path)
-    rescue => e
+    rescue StandardError => e
       raise Sdk::Error, "Failed to get status: #{e.message}"
     end
 
@@ -230,7 +230,7 @@ module Daytona
     # @param branch [String] Name of the branch to checkout
     # @return [void]
     # @raise [Daytona::Sdk::Error] if checking out branch fails
-    # 
+    #
     # @example
     #   # Checkout a branch
     #   sandbox.git.checkout_branch("workspace/repo", "feature-branch")
@@ -239,7 +239,7 @@ module Daytona
         sandbox_id,
         DaytonaApiClient::GitCheckoutRequest.new(path:, branch:)
       )
-    rescue => e
+    rescue StandardError => e
       raise Sdk::Error, "Failed to checkout branch: #{e.message}"
     end
 
@@ -260,7 +260,7 @@ module Daytona
         sandbox_id,
         DaytonaApiClient::GitBranchRequest.new(path:, name:)
       )
-    rescue => e
+    rescue StandardError => e
       raise Sdk::Error, "Failed to create branch: #{e.message}"
     end
 
@@ -280,8 +280,9 @@ module Daytona
         sandbox_id,
         DaytonaApiClient::GitDeleteBranchRequest.new(path:, name:)
       )
-    rescue => e
+    rescue StandardError => e
       raise Sdk::Error, "Failed to delete branch: #{e.message}"
     end
   end
 end
+
