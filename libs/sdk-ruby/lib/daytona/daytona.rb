@@ -82,10 +82,10 @@ module Daytona
     def find_one(id: nil, labels: nil)
       return get(id) if id
 
-      sandboxes = list(labels)
-      raise Sdk::Error, "No sandbox found with labels #{labels}" if sandboxes.empty?
+      response = list(labels)
+      raise Sdk::Error, "No sandbox found with labels #{labels}" if response.items.empty?
 
-      sandboxes.first
+      response.items.first
     end
 
     # Lists Sandboxes filtered by labels.
