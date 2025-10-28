@@ -4,7 +4,6 @@ require 'digest'
 require 'fileutils'
 require 'pathname'
 require 'tempfile'
-require 'thread'
 require 'zlib'
 require 'aws-sdk-s3'
 
@@ -23,9 +22,10 @@ module Daytona
     # @param aws_secret_access_key [String] The secret access key for the object storage service
     # @param aws_session_token [String] The session token for the object storage service
     # @param bucket_name [String] The name of the bucket to use (defaults to "daytona-volume-builds")
-    def initialize(endpoint_url:, aws_access_key_id:, aws_secret_access_key:, aws_session_token:, bucket_name: DEFAULT_BUCKET_NAME)
+    def initialize(endpoint_url:, aws_access_key_id:, aws_secret_access_key:, aws_session_token:,
+                   bucket_name: DEFAULT_BUCKET_NAME)
       @bucket_name = bucket_name
-      @s3_client =  Aws::S3::Client.new(
+      @s3_client = Aws::S3::Client.new(
         endpoint: endpoint_url,
         access_key_id: aws_access_key_id,
         secret_access_key: aws_secret_access_key,
@@ -46,10 +46,8 @@ module Daytona
       path_hash = compute_hash_for_path_md5(path, archive_base_path)
       s3_key = "#{organization_id}/#{path_hash}/context.tar"
 
-      # Check if it already exists in S3
       return path_hash if file_exists_in_s3(s3_key)
 
-      # Upload to S3
       upload_as_tar(s3_key, path, archive_base_path)
 
       path_hash
@@ -67,7 +65,7 @@ module Daytona
       path_without_drive = normalized_path.gsub(/^[A-Za-z]:/, '')
 
       # Remove leading separators (both / and \)
-      path_without_drive.gsub(/^[\/\\]+/, '')
+      path_without_drive.gsub(%r{^[/\\]+}, '')
     end
 
     private
@@ -77,18 +75,16 @@ module Daytona
     # @param path_str [String] The path to compute the hash for
     # @param archive_base_path [String, nil] The base path to use for the archive
     # @return [String] The MD5 hash for the given path
-    def compute_hash_for_path_md5(path_str, archive_base_path = nil)
+    def compute_hash_for_path_md5(path_str, archive_base_path = nil) # rubocop:disable Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/MethodLength, Metrics/PerceivedComplexity
       md5_hasher = Digest::MD5.new
       abs_path_str = File.expand_path(path_str)
 
-      if archive_base_path.nil?
-        archive_base_path = self.class.compute_archive_base_path(path_str)
-      end
+      archive_base_path = self.class.compute_archive_base_path(path_str) if archive_base_path.nil?
       md5_hasher.update(archive_base_path)
 
       if File.file?(abs_path_str)
         File.open(abs_path_str, 'rb') do |f|
-          while chunk = f.read(8192)
+          while (chunk = f.read(8192))
             md5_hasher.update(chunk)
           end
         end
@@ -98,19 +94,20 @@ module Daytona
 
           rel_path = Pathname.new(file_path).relative_path_from(Pathname.new(abs_path_str)).to_s
 
-          # Incorporate the relative path
           md5_hasher.update(rel_path)
 
-          # Incorporate file contents
           File.open(file_path, 'rb') do |f|
-            while chunk = f.read(8192)
+            while (chunk = f.read(8192))
               md5_hasher.update(chunk)
             end
           end
         end
 
         # Handle empty directories
-        Dir.glob(File.join(abs_path_str, '**', '*')).select { |path| File.directory?(path) && Dir.empty?(path) }.each do |empty_dir|
+        Dir
+          .glob(File.join(abs_path_str, '**', '*'))
+          .select { |path| File.directory?(path) && Dir.empty?(path) }
+          .each do |empty_dir|
           rel_dir = Pathname.new(empty_dir).relative_path_from(Pathname.new(abs_path_str)).to_s
           md5_hasher.update(rel_dir)
         end
@@ -124,15 +121,13 @@ module Daytona
     # @param file_path [String] Full object path, e.g. "org/abcd123/context.tar"
     # @return [Boolean] True if the object exists, False otherwise
     def file_exists_in_s3(file_path)
-      begin
-        s3_client.head_object(bucket: bucket_name, key: file_path)
-        true
-      rescue Aws::S3::Errors::NotFound
-        false
-      rescue => e
-        puts "Error checking file existence: #{e.message}"
-        false
-      end
+      s3_client.head_object(bucket: bucket_name, key: file_path)
+      true
+    rescue Aws::S3::Errors::NotFound
+      false
+    rescue StandardError => e
+      puts "Error checking file existence: #{e.message}"
+      false
     end
 
     # Uploads a file to the object storage service as a tar
@@ -140,21 +135,16 @@ module Daytona
     # @param s3_key [String] The key to upload the file to
     # @param source_path [String] The path to the file to upload
     # @param archive_base_path [String, nil] The base path to use for the archive
-    def upload_as_tar(s3_key, source_path, archive_base_path = nil)
+    def upload_as_tar(s3_key, source_path, archive_base_path = nil) # rubocop:disable Metrics/MethodLength
       source_path = File.expand_path(source_path)
 
-      if archive_base_path.nil?
-        archive_base_path = self.class.compute_archive_base_path(source_path)
-      end
+      self.class.compute_archive_base_path(source_path) if archive_base_path.nil?
 
-      # Create a temporary file for the tar
       temp_file = Tempfile.new(['context', '.tar'])
 
       begin
-        # Create tar archive
-        system("tar", "-cf", temp_file.path, "-C", File.dirname(source_path), File.basename(source_path))
+        system('tar', '-cf', temp_file.path, '-C', File.dirname(source_path), File.basename(source_path))
 
-        # Upload to S3 using the temp file
         File.open(temp_file.path, 'rb') do |file|
           s3_client.put_object(
             bucket: bucket_name,
@@ -162,7 +152,6 @@ module Daytona
             body: file
           )
         end
-
       ensure
         temp_file.close
         temp_file.unlink
