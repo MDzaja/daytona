@@ -36,7 +36,7 @@ module Daytona
     #   # Create a private directory
     #   sandbox.fs.create_folder("workspace/secrets", "700")
     def create_folder(path, mode)
-      puts "Creating folder #{path} with mode #{mode}"
+      Sdk.logger.debug("Creating folder #{path} with mode #{mode}")
       toolbox_api.create_folder(sandbox_id, path, mode)
     rescue StandardError => e
       raise Sdk::Error, "Failed to create folder: #{e.message}"
@@ -129,14 +129,14 @@ module Daytona
     #   sandbox.fs.download_file("workspace/data/file.txt", "local_copy.txt")
     #   size_mb = File.size("local_copy.txt") / 1024.0 / 1024.0
     #   puts "Size of the downloaded file: #{size_mb} MB"
-    def download_file(remote_path, local_path = nil)
+    def download_file(remote_path, local_path = nil) # rubocop:disable Metrics/MethodLength
       file = toolbox_api.download_file(sandbox_id, remote_path)
-      
+
       if local_path
-        
+
         parent_dir = File.dirname(local_path)
         FileUtils.mkdir_p(parent_dir) unless parent_dir == '.'
-        
+
         File.binwrite(local_path, file.open.read)
         nil
       else
@@ -166,7 +166,7 @@ module Daytona
     #   # Upload binary data
     #   data = { key: "value" }.to_json
     #   sandbox.fs.upload_file(data, "tmp/config.json")
-    def upload_file(source, remote_path)
+    def upload_file(source, remote_path) # rubocop:disable Metrics/AbcSize, Metrics/MethodLength
       if source.is_a?(String) && File.exist?(source)
         # Source is a file path
         File.open(source, 'rb') { |file| toolbox_api.upload_file(sandbox_id, remote_path, { file: }) }
@@ -350,7 +350,7 @@ module Daytona
       opts[:mode] = mode if mode
       opts[:owner] = owner if owner
       opts[:group] = group if group
-      
+
       toolbox_api.set_file_permissions(sandbox_id, path, opts)
     rescue StandardError => e
       raise Sdk::Error, "Failed to set file permissions: #{e.message}"

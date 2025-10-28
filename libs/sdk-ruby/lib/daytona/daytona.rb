@@ -31,7 +31,7 @@ module Daytona
     attr_reader :snapshot
 
     # @param config [Daytona::Config] Configuration options. Defaults to Daytona::Config.new
-    def initialize(config = Config.new)
+    def initialize(config = Config.new) # rubocop:disable Metrics/AbcSize
       @config = config
       ensure_access_token_defined
       @api_client = build_api_client
