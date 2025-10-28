@@ -273,13 +273,12 @@ module Daytona
     # @return [DaytonaApiClient::SshAccessValidationDto]
     def validate_ssh_access(token) = sandbox_api.validate_ssh_access(token)
 
-
     # Waits for the Sandbox to reach the 'started' state. Polls the Sandbox status until it
     # reaches the 'started' state or encounters an error.
     #
     # @param timeout [Numeric] Maximum wait time in seconds (defaults to 60 s).
     # @return [void]
-    def wait_for_sandbox_start(timeout = DEFAULT_TIMEOUT)
+    def wait_for_sandbox_start(_timeout = DEFAULT_TIMEOUT)
       wait_for_states(operation: OPERATION_START, target_states: [DaytonaApiClient::SandboxState::STARTED])
     end
 
