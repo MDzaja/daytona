@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Daytona
-  class SnapshotService
+  class SnapshotService # rubocop:disable Metrics/ClassLength
     SNAPSHOTS_FETCH_LIMIT = 200
 
     # @param snapshots_api [DaytonaApiClient::SnapshotsApi] The snapshots API client
@@ -70,8 +70,7 @@ module Daytona
     #   snapshot = daytona.snapshot.create(params) do |chunk|
     #     print chunk
     #   end
-    def create(params)
-      created_snapshot = nil
+    def create(params) # rubocop:disable Metrics/AbcSize, Metrics/MethodLength, Metrics/PerceivedComplexity
       create_snapshot_req = DaytonaApiClient::CreateSnapshot.new(name: params.name)
 
       if params.image.is_a?(String)
@@ -80,9 +79,11 @@ module Daytona
       else
         create_snapshot_req.build_info = DaytonaApiClient::CreateBuildInfo.new(
           context_hashes: self.class.process_image_context(object_storage_api, params.image),
-          dockerfile_content: params.entrypoint ?
-            params.image.entrypoint(params.entrypoint).dockerfile :
-            params.image.dockerfile
+          dockerfile_content: if params.entrypoint
+                                params.image.entrypoint(params.entrypoint).dockerfile
+                              else
+                                params.image.dockerfile
+                              end
         )
       end
 
@@ -100,7 +101,8 @@ module Daytona
         DaytonaApiClient::SnapshotState::ERROR,
         DaytonaApiClient::SnapshotState::BUILD_FAILED
       ]
-      while !terminal_states.include?(created_snapshot.state)
+      until terminal_states.include?(created_snapshot.state)
+        Sdk.logger.debug(created_snapshot.state)
         sleep(1)
         created_snapshot = snapshots_api.get_snapshot(created_snapshot.id)
       end
@@ -116,7 +118,7 @@ module Daytona
     #
     # @param image [Daytona::Image] The Image instance
     # @return [Array<String>] List of context hashes stored in object storage
-    def self.process_image_context(object_storage_api, image)
+    def self.process_image_context(object_storage_api, image) # rubocop:disable Metrics/AbcSize, Metrics/MethodLength
       return [] unless image.context_list && !image.context_list.empty?
 
       push_access_creds = object_storage_api.get_push_access
@@ -152,30 +154,26 @@ module Daytona
     # @param on_logs [Proc] Callback function for logs
     # @param log_terminal_states [Array] States that should terminate log streaming
     # @return [Thread] The log streaming thread
-    def start_log_streaming(snapshot_id, on_logs, log_terminal_states)
+    def start_log_streaming(snapshot_id, on_logs, log_terminal_states) # rubocop:disable Metrics/MethodLength
       Thread.new do
-        begin
-          # Get the log streaming URL from the API
-          _, url, *_ = snapshots_api._get_snapshot_build_logs_serialize(
-            id: snapshot_id,
-            follow: true,
-            x_daytona_organization_id: nil,
-            _request_auth: nil,
-            _content_type: nil,
-            _headers: nil,
-            _host_index: nil
-          )
+        _, url, = snapshots_api._get_snapshot_build_logs_serialize(
+          id: snapshot_id,
+          follow: true,
+          x_daytona_organization_id: nil,
+          _request_auth: nil,
+          _content_type: nil,
+          _headers: nil,
+          _host_index: nil
+        )
 
-          should_terminate = -> {
-            latest_snapshot = snapshots_api.get_snapshot(snapshot_id)
-            log_terminal_states.include?(latest_snapshot.state)
-          }
-
-          # Process streaming response
-          process_streaming_response(url, on_logs, should_terminate)
-        rescue => e
-          on_logs.call("Error in log streaming: #{e.message}")
+        should_terminate = lambda do
+          latest_snapshot = snapshots_api.get_snapshot(snapshot_id)
+          log_terminal_states.include?(latest_snapshot.state)
         end
+
+        process_streaming_response(url, on_logs, should_terminate)
+      rescue StandardError => e
+        on_logs.call("Error in log streaming: #{e.message}")
       end
     end
 
@@ -184,7 +182,7 @@ module Daytona
     # @param url [String] The streaming URL
     # @param on_logs [Proc] Callback function for logs
     # @param should_terminate [Proc] Function to check if streaming should terminate
-    def process_streaming_response(url, on_logs, should_terminate)
+    def process_streaming_response(url, on_logs, should_terminate) # rubocop:disable Metrics/AbcSize, Metrics/MethodLength
       require 'net/http'
       require 'uri'
 
@@ -200,7 +198,7 @@ module Daytona
           end
         end
       end
-    rescue => e
+    rescue StandardErorr => e
       on_logs.call("Error processing streaming response: #{e.message}")
     end
   end
