@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
-require 'uri'
 require 'json'
+require 'net/http'
+require 'uri'
 
 module Daytona
   class Daytona # rubocop:disable Metrics/ClassLength
@@ -47,14 +48,14 @@ module Daytona
     # @param params [Daytona::CreateSandboxFromSnapshotParams, Daytona::CreateSandboxFromImageParams, Nil] Sandbox creation parameters
     # @return [Daytona::Sandbox] The created sandbox
     # @raise [Daytona::Sdk::Error] If auto_stop_interval or auto_archive_interval is negative
-    def create(params = nil)
+    def create(params = nil, on_snapshot_create_logs: nil)
       if params.nil?
         params = CreateSandboxFromSnapshotParams.new(language: CodeLanguage::PYTHON)
       elsif params.language.nil?
         params.language = CodeLanguage::PYTHON
       end
 
-      _create(params)
+      _create(params, on_snapshot_create_logs:)
     end
 
     # Deletes a Sandbox.
@@ -131,13 +132,12 @@ module Daytona
     #
     # @param params [Daytona::CreateSandboxFromSnapshotParams, Daytona::CreateSandboxFromImageParams] Sandbox creation parameters
     # @param timeout [Numeric] Maximum wait time in seconds (defaults to 60 s).
+    # @param on_snapshot_create_logs [Proc]
     # @return [Daytona::Sandbox] The created sandbox
     # @raise [Daytona::Sdk::Error] If auto_stop_interval or auto_archive_interval is negative
-    # TODO: add on_snapshot_create_logs proc
-    def _create(params, timeout: 60) # rubocop:disable Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/MethodLength, Metrics/PerceivedComplexity
-      if timeout < 0
-        raise Sdk::Error, 'Timeout must be a non-negative number'
-      end
+    def _create(params, timeout: 60, on_snapshot_create_logs: nil) # rubocop:disable Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/MethodLength, Metrics/PerceivedComplexity
+      raise Sdk::Error, 'Timeout must be a non-negative number' if timeout.negative?
+
       start_time = Time.now
 
       raise Sdk::Error, 'auto_stop_interval must be a non-negative integer' if params.auto_stop_interval&.negative?
@@ -157,12 +157,10 @@ module Daytona
         auto_delete_interval: params.auto_delete_interval,
         volumes: params.volumes,
         network_block_all: params.network_block_all,
-        network_allow_list: params.network_allow_list,
+        network_allow_list: params.network_allow_list
       )
 
-      if params.respond_to?(:snapshot)
-        create_sandbox.snapshot = params.snapshot
-      end
+      create_sandbox.snapshot = params.snapshot if params.respond_to?(:snapshot)
 
       if params.respond_to?(:image) && params.image.is_a?(String)
         create_sandbox.build_info = DaytonaApiClient::CreateBuildInfo.new(
@@ -184,8 +182,14 @@ module Daytona
 
       response = sandbox_api.create_sandbox(create_sandbox)
 
-      if response.state == DaytonaApiClient::SandboxState::PENDING_BUILD
-        # TODO: Wait for the Sandbox to be built and stream logs
+      if response.state == DaytonaApiClient::SandboxState::PENDING_BUILD && on_snapshot_create_logs
+        uri = URI.parse(sandbox_api.api_client.config.base_url)
+        uri.path = "/api/sandbox/#{response.id}/build-logs"
+        uri.query = 'follow=true'
+
+        headers = {}
+        sandbox_api.api_client.update_params_for_auth!(headers, nil, ['bearer'])
+        stream_async(uri, headers, &on_snapshot_create_logs)
       end
 
       sandbox = to_sandbox(sandbox_dto: response, code_toolbox: code_toolbox_from_labels(response.labels))
@@ -256,6 +260,20 @@ module Daytona
     # @param labels [Hash<String, String>]
     # @return [Daytona::CodeToolbox]
     def code_toolbox_from_labels(labels) = code_toolbox_from_language(labels[LABEL_CODE_TOOLBOX_LANGUAGE]&.to_sym)
+
+    # @param uri [URI]
+    # @param headers [Hash<String, String>]
+    # @yield [String]
+    # @return [Thread]
+    def stream_async(uri, headers, &block)
+      Thread.new do
+        Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == 'https') do |http|
+          request = Net::HTTP::Get.new(uri, headers)
+
+          http.request(request) { |response| response.read_body(&block) }
+        end
+      end
+    end
 
     SOURCE_RUBY = 'ruby-sdk'
     private_constant :SOURCE_RUBY

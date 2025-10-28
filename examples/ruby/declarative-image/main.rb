@@ -49,7 +49,10 @@ dynamic_image =
   .workdir('/home/daytona/project')
   .env('ENV_VAR': 'My Environment Variable')
 
-other_sandbox = daytona.create(Daytona::CreateSandboxFromImageParams.new(image: dynamic_image))
+other_sandbox = daytona.create(
+  Daytona::CreateSandboxFromImageParams.new(image: dynamic_image),
+  on_snapshot_create_logs: proc { |chunk| puts chunk }
+)
 
 # Verify the other sandbox environment
 response = other_sandbox.process.exec(command: "pip list | grep -E 'pytest|black|isort|mypy|ruff'")
