@@ -169,7 +169,7 @@ module Daytona
         DaytonaApiClient::SessionExecuteRequest.new(command: req.command, run_async: req.run_async)
       )
 
-      stdout, stderr = demux_log(response.output&.encode(TARGET_ENCODING) || '')
+      stdout, stderr = Util.demux(response.output || '')
 
       SessionExecuteResponse.new(
         cmd_id: response.cmd_id,
@@ -208,6 +208,7 @@ module Daytona
     # @param command_id [String] Unique identifier of the command
     # @param on_stdout [Proc] Callback function to handle stdout log chunks as they arrive
     # @param on_stderr [Proc] Callback function to handle stderr log chunks as they arrive
+    # @return [Thread]
     #
     # @example
     #   sandbox.process.get_session_command_logs_async(
@@ -216,26 +217,28 @@ module Daytona
     #     on_stdout: ->(log) { puts "[STDOUT]: #{log}" },
     #     on_stderr: ->(log) { puts "[STDERR]: #{log}" }
     #   )
-    def get_session_command_logs_async(session_id:, command_id:, on_stdout:, on_stderr:)
+    def get_session_command_logs_async(session_id:, command_id:, on_stdout:, on_stderr:) # rubocop:disable Metrics/AbcSize, Metrics/MethodLength
       preview_link = get_preview_link.call(WS_PORT)
       url = URI.parse(preview_link.url)
       url.scheme = url.scheme == 'https' ? 'wss' : 'ws'
       url.path = "/process/session/#{session_id}/command/#{command_id}/logs"
       url.query = 'follow=true'
 
-      WebSocket::Client::Simple.connect(
-        url.to_s,
-        headers: toolbox_api.api_client.default_headers.dup.merge(
-          'X-Daytona-Preview-Token' => preview_link.token,
-          'Content-Type' => 'text/plain',
-          'Accept' => 'text/plain'
-        )
-      ) do |ws|
-        ws.on(:message) do |message|
-          stdout, stderr = Util.demux(message.data.to_s)
+      Thread.new do
+        WebSocket::Client::Simple.connect(
+          url.to_s,
+          headers: toolbox_api.api_client.default_headers.dup.merge(
+            'X-Daytona-Preview-Token' => preview_link.token,
+            'Content-Type' => 'text/plain',
+            'Accept' => 'text/plain'
+          )
+        ) do |ws|
+          ws.on(:message) do |message|
+            stdout, stderr = Util.demux(message.data.to_s)
 
-          on_stdout.call(stdout) unless stdout.empty?
-          on_stderr.call(stderr) unless stderr.empty?
+            on_stdout.call(stdout) unless stdout.empty?
+            on_stderr.call(stderr) unless stderr.empty?
+          end
         end
       end
     end
@@ -297,7 +300,7 @@ module Daytona
     #   pty_handle.disconnect
     #
     # @raise [Daytona::Sdk::Error] If the PTY session creation fails or the session ID is already in use.
-    def create_pty_session(id:, cwd: nil, envs: nil, pty_size: nil)
+    def create_pty_session(id:, cwd: nil, envs: nil, pty_size: nil) # rubocop:disable Metrics/MethodLength
       response = toolbox_api.create_pty_session(
         sandbox_id,
         DaytonaApiClient::PtyCreateRequest.new(
@@ -330,7 +333,7 @@ module Daytona
     #   pty_handle.disconnect
     #
     # @raise [Daytona::Sdk::Error] If the PTY session doesn't exist or connection fails.
-    def connect_pty_session(session_id)
+    def connect_pty_session(session_id) # rubocop:disable Metrics/AbcSize, Metrics/MethodLength
       preview_link = get_preview_link.call(WS_PORT)
       url = URI.parse(preview_link.url)
       url.scheme = url.scheme == 'https' ? 'wss' : 'ws'
@@ -456,89 +459,22 @@ module Daytona
       # artifacts.charts.append(parse_chart(**chart_data))
     end
 
-    # Demultiplex combined stdout/stderr log data
-    #
-    # @param data [String] Combined log string with STDOUT_PREFIX and STDERR_PREFIX markers
-    # @return [Array<String>] Tuple of (stdout_string, stderr_string)
-    def demux_log(data) # rubocop:disable Metrics/AbcSize, Metrics/MethodLength, Metrics/CyclomaticComplexity, Metrics/PerceivedComplexity
-      out_buf = ''
-      err_buf = ''
-      state = '' # none, stdout, stderr
-
-      until data.empty?
-        # Find the nearest marker (stdout or stderr)
-        si = data.index(STDOUT_PREFIX)
-        ei = data.index(STDERR_PREFIX)
-
-        # Pick the closest marker index and type
-        next_idx = -1
-        next_marker = ''
-        if si && (ei.nil? || si < ei)
-          next_idx = si
-          next_marker = 'stdout'
-        elsif ei
-          next_idx = ei
-          next_marker = 'stderr'
-        end
-
-        if next_idx == -1
-          # No more markers → dump remainder into current state
-          if state == 'stdout'
-            out_buf += data
-          elsif state == 'stderr'
-            err_buf += data
-          end
-          break
-        end
-
-        # Write everything before the marker into current state
-        if state == 'stdout'
-          out_buf += data[0...next_idx]
-        elsif state == 'stderr'
-          err_buf += data[0...next_idx]
-        end
-
-        # Advance past marker and switch state
-        if next_marker == 'stdout'
-          data = data[(next_idx + STDOUT_PREFIX.length)..]
-          state = 'stdout'
-        else
-          data = data[(next_idx + STDERR_PREFIX.length)..]
-          state = 'stderr'
-        end
-      end
-
-      [out_buf, err_buf]
-    end
-
     # Parse combined stdout/stderr output into separate streams
     #
     # @param data [String] Combined log string with STDOUT_PREFIX and STDERR_PREFIX markers
     # @return [SessionCommandLogsResponse] Response with separated stdout and stderr
     def parse_session_command_logs(data)
-      stdout_bytes, stderr_bytes = demux_log(data)
-
-      # For backwards compatibility, output field contains the original combined data
-      output_str = data
+      stdout, stderr = Util.demux(data)
 
       SessionCommandLogsResponse.new(
-        output: output_str,
-        stdout: stdout_bytes,
-        stderr: stderr_bytes
+        output: data,
+        stdout:,
+        stderr:
       )
     end
 
     ARTIFACT_PREFIX = 'dtn_artifact_k39fd2:'
     private_constant :ARTIFACT_PREFIX
-
-    STDOUT_PREFIX = "\x01\x01\x01"
-    private_constant :STDOUT_PREFIX
-
-    STDERR_PREFIX = "\x02\x02\x02"
-    private_constant :STDERR_PREFIX
-
-    TARGET_ENCODING = 'utf-8'
-    private_constant :TARGET_ENCODING
 
     WS_PORT = 2280
     private_constant :WS_PORT
