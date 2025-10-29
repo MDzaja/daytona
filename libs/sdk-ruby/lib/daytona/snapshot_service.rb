@@ -114,6 +114,12 @@ module Daytona
       created_snapshot.is_a?(Snapshot) ? created_snapshot : Snapshot.from_dto(created_snapshot)
     end
 
+    # Activate a snapshot
+    #
+    # @param snapshot [Daytona::Snapshot] The snapshot instance
+    # @return [Daytona::Snapshot]
+    def activate(snapshot) = Snapshot.from_dto(snapshots_api.activate_snapshot(snapshot.id))
+
     # Processes the image context by uploading it to object storage
     #
     # @param image [Daytona::Image] The Image instance
