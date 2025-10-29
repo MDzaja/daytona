@@ -29,4 +29,3 @@ module Daytona
     def to_h = { cpu:, memory:, disk:, gpu: }.compact
   end
 end
-

@@ -40,7 +40,7 @@ module Daytona
     end
   end
 
-  class PtyHandle
+  class PtyHandle # rubocop:disable Metrics/ClassLength
     include Observable
 
     # @return [String] Session ID of the PTY session

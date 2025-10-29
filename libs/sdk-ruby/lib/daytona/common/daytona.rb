@@ -40,6 +40,7 @@ module Daytona
 
     # @return [Boolean, nil] Whether the Sandbox should be ephemeral
     attr_accessor :ephemeral
+
     # Initialize CreateSandboxBaseParams
     #
     # @param language [Symbol, nil] Programming language for the Sandbox
@@ -55,7 +56,7 @@ module Daytona
     # @param network_block_all [Boolean, nil] Whether to block all network access for the Sandbox
     # @param network_allow_list [String, nil] Comma-separated list of allowed CIDR network addresses for the Sandbox
     # @param ephemeral [Boolean, nil] Whether the Sandbox should be ephemeral
-    def initialize(
+    def initialize( # rubocop:disable Metrics/MethodLength, Metrics/ParameterLists
       language: nil,
       os_user: nil,
       env_vars: nil,
@@ -91,7 +92,7 @@ module Daytona
     # Convert to hash representation
     #
     # @return [Hash<Symbol, Object>] Hash representation of the parameters
-    def to_h
+    def to_h # rubocop:disable Metrics/MethodLength
       {
         language:,
         os_user:,
@@ -119,7 +120,7 @@ module Daytona
 
       warn(
         "'ephemeral' and 'auto_delete_interval' cannot be used together. " \
-        "If ephemeral is true, auto_delete_interval will be ignored and set to 0."
+        'If ephemeral is true, auto_delete_interval will be ignored and set to 0.'
       )
       @auto_delete_interval = 0
     end

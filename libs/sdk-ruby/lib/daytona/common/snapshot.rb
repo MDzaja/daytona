@@ -81,7 +81,7 @@ module Daytona
     attr_reader :build_info
 
     # @param snapshot_dto [DaytonaApiClient::SnapshotDto] The snapshot DTO from the API
-    def initialize(snapshot_dto)
+    def initialize(snapshot_dto) # rubocop:disable Metrics/AbcSize, Metrics/MethodLength
       @id = snapshot_dto.id
       @organization_id = snapshot_dto.organization_id
       @general = snapshot_dto.general
