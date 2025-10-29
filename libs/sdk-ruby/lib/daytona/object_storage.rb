@@ -126,7 +126,7 @@ module Daytona
     rescue Aws::S3::Errors::NotFound
       false
     rescue StandardError => e
-      puts "Error checking file existence: #{e.message}"
+      Sdk.logger.debug("Error checking file existence: #{e.message}")
       false
     end
 
