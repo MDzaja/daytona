@@ -22,7 +22,7 @@ module Daytona
     def delete(volume) = volumes_api.delete_volume(volume.id)
 
     # Get a Volume by name.
-    # 
+    #
     # @param name [String]
     # @param create [Boolean]
     # @return [Daytona::Volume]
