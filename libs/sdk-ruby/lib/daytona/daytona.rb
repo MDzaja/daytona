@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require 'json'
-require 'net/http'
 require 'uri'
 
 module Daytona
@@ -189,7 +188,7 @@ module Daytona
 
         headers = {}
         sandbox_api.api_client.update_params_for_auth!(headers, nil, ['bearer'])
-        stream_async(uri, headers, &on_snapshot_create_logs)
+        Util.stream_async(uri:, headers:, on_chunk: on_snapshot_create_logs)
       end
 
       sandbox = to_sandbox(sandbox_dto: response, code_toolbox: code_toolbox_from_labels(response.labels))
@@ -260,20 +259,6 @@ module Daytona
     # @param labels [Hash<String, String>]
     # @return [Daytona::CodeToolbox]
     def code_toolbox_from_labels(labels) = code_toolbox_from_language(labels[LABEL_CODE_TOOLBOX_LANGUAGE]&.to_sym)
-
-    # @param uri [URI]
-    # @param headers [Hash<String, String>]
-    # @yield [String]
-    # @return [Thread]
-    def stream_async(uri, headers, &block)
-      Thread.new do
-        Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == 'https') do |http|
-          request = Net::HTTP::Get.new(uri, headers)
-
-          http.request(request) { |response| response.read_body(&block) }
-        end
-      end
-    end
 
     SOURCE_RUBY = 'ruby-sdk'
     private_constant :SOURCE_RUBY

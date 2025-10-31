@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
+require 'uri'
+
 module Daytona
-  class SnapshotService # rubocop:disable Metrics/ClassLength
+  class SnapshotService
     SNAPSHOTS_FETCH_LIMIT = 200
 
     # @param snapshots_api [DaytonaApiClient::SnapshotsApi] The snapshots API client
@@ -62,6 +64,7 @@ module Daytona
     # Creates and registers a new snapshot from the given Image definition.
     #
     # @param params [Daytona::CreateSnapshotParams] Parameters for snapshot creation
+    # @param on_logs [Proc, Nil] Callback proc handling snapshot creation logs
     # @return [Daytona::Snapshot] The created snapshot
     #
     # @example
@@ -70,7 +73,7 @@ module Daytona
     #   snapshot = daytona.snapshot.create(params) do |chunk|
     #     print chunk
     #   end
-    def create(params) # rubocop:disable Metrics/AbcSize, Metrics/MethodLength, Metrics/PerceivedComplexity
+    def create(params, on_logs: nil) # rubocop:disable Metrics/AbcSize, Metrics/MethodLength, Metrics/PerceivedComplexity
       create_snapshot_req = DaytonaApiClient::CreateSnapshot.new(name: params.name)
 
       if params.image.is_a?(String)
@@ -94,24 +97,37 @@ module Daytona
         create_snapshot_req.disk = params.resources.disk
       end
 
-      created_snapshot = snapshots_api.create_snapshot(create_snapshot_req)
+      snapshot = snapshots_api.create_snapshot(create_snapshot_req)
 
       terminal_states = [
         DaytonaApiClient::SnapshotState::ACTIVE,
         DaytonaApiClient::SnapshotState::ERROR,
         DaytonaApiClient::SnapshotState::BUILD_FAILED
       ]
-      until terminal_states.include?(created_snapshot.state)
-        Sdk.logger.debug(created_snapshot.state)
+
+      log_streaming_thread = nil
+      until terminal_states.include?(snapshot.state)
+        Sdk.logger.debug("Waiting for snapshot to be created: #{snapshot.state}")
+        if on_logs && log_streaming_thread.nil? && snapshot.state != DaytonaApiClient::SnapshotState::BUILD_PENDING
+          log_streaming_thread = start_log_streaming(snapshot, on_logs:)
+        end
         sleep(1)
-        created_snapshot = snapshots_api.get_snapshot(created_snapshot.id)
+        snapshot = snapshots_api.get_snapshot(snapshot.id)
       end
 
-      if [DaytonaApiClient::SnapshotState::ERROR, DaytonaApiClient::SnapshotState::BUILD_FAILED].include?(created_snapshot.state)
-        raise Sdk::Error, "Failed to create snapshot #{created_snapshot.name}, reason: #{created_snapshot.error_reason}"
+      if on_logs
+        log_streaming_thread.join
+
+        if snapshot.state == DaytonaApiClient::SnapshotState::ACTIVE
+          on_logs.call("Created snapshot #{snapshot.name} (#{snapshot.state})")
+        end
       end
 
-      created_snapshot.is_a?(Snapshot) ? created_snapshot : Snapshot.from_dto(created_snapshot)
+      if [DaytonaApiClient::SnapshotState::ERROR, DaytonaApiClient::SnapshotState::BUILD_FAILED].include?(snapshot.state)
+        raise Sdk::Error, "Failed to create snapshot #{snapshot.name}, reason: #{snapshot.error_reason}"
+      end
+
+      Snapshot.from_dto(snapshot)
     end
 
     # Activate a snapshot
@@ -154,58 +170,17 @@ module Daytona
     # @return [DaytonaApiClient::ObjectStorageApi, nil] The object storage API client
     attr_reader :object_storage_api
 
-    # Starts log streaming for snapshot creation
-    #
-    # @param snapshot_id [String] The snapshot ID
-    # @param on_logs [Proc] Callback function for logs
-    # @param log_terminal_states [Array] States that should terminate log streaming
-    # @return [Thread] The log streaming thread
-    def start_log_streaming(snapshot_id, on_logs, log_terminal_states) # rubocop:disable Metrics/MethodLength
-      Thread.new do
-        _, url, = snapshots_api._get_snapshot_build_logs_serialize(
-          id: snapshot_id,
-          follow: true,
-          x_daytona_organization_id: nil,
-          _request_auth: nil,
-          _content_type: nil,
-          _headers: nil,
-          _host_index: nil
-        )
+    # @param snapshot [DaytonaApiClient::SnapshotDto]
+    # @param on_logs [Proc]
+    # @return [Thread]
+    def start_log_streaming(snapshot, on_logs:)
+      uri = URI.parse(snapshots_api.api_client.config.base_url)
+      uri.path = "/api/snapshots/#{snapshot.id}/build-logs"
+      uri.query = 'follow=true'
 
-        should_terminate = lambda do
-          latest_snapshot = snapshots_api.get_snapshot(snapshot_id)
-          log_terminal_states.include?(latest_snapshot.state)
-        end
-
-        process_streaming_response(url, on_logs, should_terminate)
-      rescue StandardError => e
-        on_logs.call("Error in log streaming: #{e.message}")
-      end
-    end
-
-    # Processes streaming response from the API
-    #
-    # @param url [String] The streaming URL
-    # @param on_logs [Proc] Callback function for logs
-    # @param should_terminate [Proc] Function to check if streaming should terminate
-    def process_streaming_response(url, on_logs, should_terminate) # rubocop:disable Metrics/AbcSize, Metrics/MethodLength
-      require 'net/http'
-      require 'uri'
-
-      uri = URI(url)
-      Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == 'https') do |http|
-        request = Net::HTTP::Get.new(uri)
-        request['Accept'] = 'text/plain'
-
-        http.request(request) do |response|
-          response.read_body do |chunk|
-            on_logs.call(chunk.rstrip)
-            break if should_terminate.call
-          end
-        end
-      end
-    rescue StandardErorr => e
-      on_logs.call("Error processing streaming response: #{e.message}")
+      headers = {}
+      snapshots_api.api_client.update_params_for_auth!(headers, nil, ['bearer'])
+      Util.stream_async(uri:, headers:, on_chunk: on_logs)
     end
   end
 end

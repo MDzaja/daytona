@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'net/http'
+
 module Daytona
   module Util
     def self.demux(line) # rubocop:disable Metrics/MethodLength
@@ -21,6 +23,28 @@ module Daytona
       end
 
       [stdout, stderr]
+    end
+
+    # @param uri [URI]
+    # @param on_chunk [Proc]
+    # @param headers [Hash<String, String>]
+    # @return [Thread]
+    def self.stream_async(uri:, on_chunk:, headers: nil) # rubocop:disable Metrics/AbcSize, Metrics/MethodLength
+      Sdk.logger.debug("Starting async stream: #{uri}")
+      Thread.new do
+        Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == 'https') do |http|
+          request = Net::HTTP::Get.new(uri, headers)
+
+          http.request(request) do |response|
+            response.read_body do |chunk|
+              Sdk.logger.debug("Chunked response received: #{chunk.inspect}")
+              on_chunk.call(chunk)
+            end
+          end
+        end
+      rescue Net::ReadTimeout => e
+        Sdk.logger.debug("Async stream (#{uri}) timeout: #{e.inspect}")
+      end
     end
 
     STDOUT_PREFIX = "\x01\x01\01"
