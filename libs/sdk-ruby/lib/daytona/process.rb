@@ -444,19 +444,12 @@ module Daytona
     # @param artifacts [Daytona::ExecutionArtifacts] The artifacts to add to
     # @return [void]
     def parse_json_line(line:, artifacts:)
-      # TODO: implement after charts are introduced
-      raise NotImplementedError
-      # Remove the prefix and parse JSON
-      # json_str = line.sub('dtn_artifact_k39fd2:', '').strip
-      # data = JSON.parse(json_str)
-      # data_type = data.delete('type')
+      data = JSON.parse(line.sub(ARTIFACT_PREFIX, '').strip, symbolize_names: true)
 
-      # Check if this is chart data
-      # return unless data_type == 'chart'
-
-      # chart_data = data['value'] || {}
-      # For now, we'll skip chart parsing as it requires additional chart classes
-      # artifacts.charts.append(parse_chart(**chart_data))
+      case data.fetch(:type, nil)
+      when ArtifactType::CHART
+        artifacts.charts.append(Charts.parse(data.fetch(:value, {})))
+      end
     end
 
     # Parse combined stdout/stderr output into separate streams
@@ -478,5 +471,11 @@ module Daytona
 
     WS_PORT = 2280
     private_constant :WS_PORT
+
+    module ArtifactType
+      ALL = [
+        CHART = 'chart'
+      ].freeze
+    end
   end
 end

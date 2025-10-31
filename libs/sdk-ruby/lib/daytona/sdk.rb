@@ -9,6 +9,7 @@ require 'websocket-client-simple'
 
 require_relative 'sdk/version'
 require_relative 'config'
+require_relative 'common/charts'
 require_relative 'common/code_language'
 require_relative 'common/daytona'
 require_relative 'common/file_system'
