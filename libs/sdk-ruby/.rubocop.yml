@@ -1,6 +1,5 @@
 plugins:
   - rubocop-rake
-  - rubocop-rspec
 
 AllCops:
   NewCops: enable
@@ -15,6 +14,3 @@ Style/Documentation:
 
 Style/AccessorGrouping:
   EnforcedStyle: separated
-
-RSpec/ExampleLength:
-  Max: 10

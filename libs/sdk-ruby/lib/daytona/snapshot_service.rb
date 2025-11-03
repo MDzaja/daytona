@@ -73,7 +73,7 @@ module Daytona
     #   snapshot = daytona.snapshot.create(params) do |chunk|
     #     print chunk
     #   end
-    def create(params, on_logs: nil) # rubocop:disable Metrics/AbcSize, Metrics/MethodLength, Metrics/PerceivedComplexity
+    def create(params, on_logs: nil) # rubocop:disable Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/MethodLength, Metrics/PerceivedComplexity
       create_snapshot_req = DaytonaApiClient::CreateSnapshot.new(name: params.name)
 
       if params.image.is_a?(String)

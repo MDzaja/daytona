@@ -24,9 +24,8 @@ module Daytona
       # Execute the bootstrapper code directly
       # Use -u flag to ensure unbuffered output for real-time error reporting
 
-      " sh -c 'python3 -u -c \"exec(__import__(\\\"base64\\\").b64decode(\\\"\\\"\\\"#{encoded_code}\\\"\\\"\\\").decode())\" #{argv}' ".tap do
-        File.write('/tmp/code.txt', _1)
-      end
+      " sh -c 'python3 -u -c \"exec(__import__(\\\"base64\\\").b64decode(\\\"\\\"\\\"#{encoded_code}\\\"\\\"\\\")" \
+        ".decode())\" #{argv}' "
     end
 
     private

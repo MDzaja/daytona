@@ -112,6 +112,9 @@ module Daytona
     # @return [Daytona::Git]
     attr_reader :git
 
+    # @return [Daytona::ComputerUse]
+    attr_reader :computer_use
+
     # @params code_toolbox [Daytona::SandboxPythonCodeToolbox, Daytona::SandboxTsCodeToolbox]
     # @params config [Daytona::Config]
     # @params sandbox_api [DaytonaApiClient::SandboxApi]
@@ -131,6 +134,7 @@ module Daytona
       )
       @fs = FileSystem.new(sandbox_id: id, toolbox_api:)
       @git = Git.new(sandbox_id: id, toolbox_api:)
+      @computer_use = ComputerUse.new(sandbox_id: id, toolbox_api:)
     end
 
     # Archives the sandbox, making it inactive and preserving its state. When sandboxes are
