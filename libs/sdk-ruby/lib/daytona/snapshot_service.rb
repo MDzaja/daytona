@@ -106,17 +106,26 @@ module Daytona
       ]
 
       log_streaming_thread = nil
+      previous_state = snapshot.state
+      
       until terminal_states.include?(snapshot.state)
         Sdk.logger.debug("Waiting for snapshot to be created: #{snapshot.state}")
-        if on_logs && log_streaming_thread.nil? && snapshot.state != DaytonaApiClient::SnapshotState::BUILD_PENDING
-          log_streaming_thread = start_log_streaming(snapshot, on_logs:)
+        
+        # Notify on state changes
+        if on_logs && previous_state != snapshot.state
+          if snapshot.state != DaytonaApiClient::SnapshotState::BUILD_PENDING && log_streaming_thread.nil?
+            log_streaming_thread = start_log_streaming(snapshot, on_logs:)
+          end
+          on_logs.call("Creating snapshot #{snapshot.name} (#{snapshot.state})")
+          previous_state = snapshot.state
         end
+        
         sleep(1)
         snapshot = snapshots_api.get_snapshot(snapshot.id)
       end
 
       if on_logs
-        log_streaming_thread.join
+        log_streaming_thread&.join
 
         if snapshot.state == DaytonaApiClient::SnapshotState::ACTIVE
           on_logs.call("Created snapshot #{snapshot.name} (#{snapshot.state})")
