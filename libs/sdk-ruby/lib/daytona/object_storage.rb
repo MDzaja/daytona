@@ -26,6 +26,7 @@ module Daytona
                    bucket_name: DEFAULT_BUCKET_NAME)
       @bucket_name = bucket_name
       @s3_client = Aws::S3::Client.new(
+        region: 'us-east-1',
         endpoint: endpoint_url,
         access_key_id: aws_access_key_id,
         secret_access_key: aws_secret_access_key,
