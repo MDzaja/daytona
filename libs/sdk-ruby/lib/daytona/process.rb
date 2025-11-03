@@ -225,19 +225,51 @@ module Daytona
       url.query = 'follow=true'
 
       Thread.new do
-        WebSocket::Client::Simple.connect(
+        connected = false
+        closed = false
+        last_message_time = Time.now
+
+        ws = WebSocket::Client::Simple.connect(
           url.to_s,
           headers: toolbox_api.api_client.default_headers.dup.merge(
             'X-Daytona-Preview-Token' => preview_link.token,
             'Content-Type' => 'text/plain',
             'Accept' => 'text/plain'
           )
-        ) do |ws|
-          ws.on(:message) do |message|
-            stdout, stderr = Util.demux(message.data.to_s)
+        )
 
-            on_stdout.call(stdout) unless stdout.empty?
-            on_stderr.call(stderr) unless stderr.empty?
+        ws.on(:open) do
+          connected = true
+        end
+
+        ws.on(:message) do |message|
+          last_message_time = Time.now
+          stdout, stderr = Util.demux(message.data.to_s)
+
+          on_stdout.call(stdout) unless stdout.empty?
+          on_stderr.call(stderr) unless stderr.empty?
+        end
+
+        ws.on(:close) do
+          closed = true
+        end
+
+        ws.on(:error) do
+          closed = true
+        end
+
+        # Wait for connection to open
+        sleep(0.1) until connected || closed
+
+        # Keep the thread alive while WebSocket is open
+        # Exit if: WebSocket closes, or no messages received for 3 seconds after first message
+        until closed
+          sleep(0.1)
+          
+          # If we've received at least one message and haven't received any for 3 seconds, assume done
+          if connected && (Time.now - last_message_time) > 3
+            ws.close
+            break
           end
         end
       end
