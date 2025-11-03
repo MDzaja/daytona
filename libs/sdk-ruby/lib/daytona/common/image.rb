@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
+require 'digest'
 require 'fileutils'
 require 'pathname'
 require 'shellwords'
-require 'digest'
 
 module Daytona
   class Context
@@ -103,11 +103,25 @@ module Daytona
     #
     # @example
     #   image = Image.debian_slim("3.12").pip_install_from_pyproject("pyproject.toml", optional_dependencies: ["dev"])
-    def pip_install_from_pyproject(_pyproject_toml, _optional_dependencies: [], _find_links: nil, _index_url: nil, # rubocop:disable Metrics/ParameterLists
-                                   _extra_index_url: nil, _pre: false, _extra_options: '')
-      # NOTE: This is a simplified implementation. In a real implementation,
-      # you would need to parse the TOML file to extract dependencies
-      raise Sdk::Error, 'pyproject.toml parsing not implemented in Ruby SDK yet'
+    def pip_install_from_pyproject(pyproject_toml, optional_dependencies: [], find_links: nil, index_url: nil, # rubocop:disable Metrics/MethodLength, Metrics/ParameterLists
+                                   extra_index_url: nil, pre: false, extra_options: '')
+      data = TOML.load_file(pyproject_toml)
+      dependencies = data.dig('project', 'dependencies')
+
+      unless dependencies
+        raise Sdk::Error, 'No [project.dependencies] section in pyproject.toml file. ' \
+                          'See https://packaging.python.org/en/latest/guides/writing-pyproject-toml ' \
+                          'for further file format guidelines.'
+      end
+
+      return unless optional_dependencies
+
+      optionals = data.dig('project', 'optional-dependencies')
+      optional_dependencies.each do |group|
+        dependencies.concat(optionals.fetch(group, []))
+      end
+
+      pip_install(*dependencies, find_links:, index_url:, extra_index_urls: extra_index_url, pre:, extra_options:)
     end
 
     # Adds a local file to the image

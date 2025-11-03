@@ -11,6 +11,7 @@ PATH
       aws-sdk-s3 (~> 1.0)
       daytona_api_client (>= 1.0.0)
       dotenv
+      toml (~> 0.3)
       websocket-client-simple (~> 0.6)
 
 GEM
@@ -73,6 +74,7 @@ GEM
     parser (3.3.9.0)
       ast (~> 2.4.1)
       racc
+    parslet (2.0.0)
     prism (1.5.1)
     pry (0.15.2)
       coderay (~> 1.1)
@@ -128,6 +130,8 @@ GEM
       yard-solargraph (~> 0.1)
     thor (1.4.0)
     tilt (2.6.1)
+    toml (0.3.0)
+      parslet (>= 1.8.0, < 3.0.0)
     typhoeus (1.5.0)
       ethon (>= 0.9.0, < 0.16.0)
     unicode-display_width (3.2.0)
